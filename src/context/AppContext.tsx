@@ -27,6 +27,7 @@ import {
   SecretariatRecap,
   PakanAlamiRecord,
   PakanBuatanRecord,
+  SpjSubKegiatanRecord,
 } from '../types';
 
 const logoSaijaan = '/src/assets/images/logo_saijaan_1783736241120.jpg';
@@ -94,7 +95,7 @@ interface AppContextType {
 
   // Daily Work Logs
   workLogs: DailyWorkLog[];
-  addWorkLog: (log: Omit<DailyWorkLog, 'id' | 'date'>) => void;
+  addWorkLog: (log: Omit<DailyWorkLog, 'id'> | Omit<DailyWorkLog, 'id' | 'date'>) => void;
   updateWorkLog: (log: DailyWorkLog) => void;
   deleteWorkLog: (id: string) => void;
 
@@ -166,6 +167,12 @@ interface AppContextType {
   addPakanBuatanRecord: (record: Omit<PakanBuatanRecord, 'id' | 'createdAt'>) => void;
   updatePakanBuatanRecord: (record: PakanBuatanRecord) => void;
   deletePakanBuatanRecord: (id: string) => void;
+
+  // Laporan SPJ Sub Kegiatan
+  spjSubKegiatanRecords: SpjSubKegiatanRecord[];
+  addSpjSubKegiatanRecord: (record: Omit<SpjSubKegiatanRecord, 'id' | 'createdAt'>) => void;
+  updateSpjSubKegiatanRecord: (record: SpjSubKegiatanRecord) => void;
+  deleteSpjSubKegiatanRecord: (id: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -989,7 +996,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'ekor',
     unitPrice: 350,
     totalPrice: 5250000,
-    notes: 'Pembelian benih berkualitas dari balai sertifikasi'
+    notes: 'Pembelian benih berkualitas dari balai sertifikasi',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Disetujui',
+    approvedByKepalaUPTD: 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)'
   },
   {
     id: 'bt-2',
@@ -1001,7 +1015,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'sak',
     unitPrice: 320000,
     totalPrice: 3200000,
-    notes: 'Pakan khusus masa awal penebaran'
+    notes: 'Pakan khusus masa awal penebaran',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Disetujui',
+    approvedByKepalaUPTD: 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)'
   },
   {
     id: 'bt-3',
@@ -1013,7 +1034,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'kg',
     unitPrice: 8500,
     totalPrice: 4250000,
-    notes: 'Pakan mandiri hemat biaya produksi'
+    notes: 'Pakan mandiri hemat biaya produksi',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Disetujui',
+    approvedByKepalaUPTD: 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)'
   },
   {
     id: 'bt-4',
@@ -1025,7 +1053,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'liter',
     unitPrice: 120000,
     totalPrice: 600000,
-    notes: 'Suplemen pencernaan ikan dan penstabil kualitas air'
+    notes: 'Suplemen pencernaan ikan dan penstabil kualitas air',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Pending',
+    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-5',
@@ -1037,7 +1072,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'kali',
     unitPrice: 250000,
     totalPrice: 750000,
-    notes: 'Upah tenaga sortir ukuran (grading)'
+    notes: 'Upah tenaga sortir ukuran (grading)',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Pending',
+    acknowledgedByKasubbag: undefined,
+    kepalaStatus: 'Pending',
+    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-6',
@@ -1049,7 +1091,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'kg',
     unitPrice: 32000,
     totalPrice: 59200000,
-    notes: 'Penjualan ke pengepul pasar lokal Kotabaru'
+    notes: 'Penjualan ke pengepul pasar lokal Kotabaru',
+    technicianName: 'Bambang Haryanto, S.St (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Disetujui',
+    approvedByKepalaUPTD: 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)'
   },
 
   // Cycle 2: Patin Unggul
@@ -1063,7 +1112,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'pasang',
     unitPrice: 450000,
     totalPrice: 4500000,
-    notes: 'Induk matang gonad siap pijah'
+    notes: 'Induk matang gonad siap pijah',
+    technicianName: 'Siti Rahmah, A.Md (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Disetujui',
+    approvedByKepalaUPTD: 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)'
   },
   {
     id: 'bt-8',
@@ -1075,7 +1131,14 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'kaleng',
     unitPrice: 750000,
     totalPrice: 1500000,
-    notes: 'Pakan alami untuk larva setelah menetas'
+    notes: 'Pakan alami untuk larva setelah menetas',
+    technicianName: 'Siti Rahmah, A.Md (Teknisi)',
+    pokjaStatus: 'Terverifikasi',
+    verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
+    kasubbagStatus: 'Diketahui',
+    acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
+    kepalaStatus: 'Pending',
+    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-9',
@@ -1087,7 +1150,77 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     unit: 'paket',
     unitPrice: 45000,
     totalPrice: 450000,
-    notes: 'Pencegahan infeksi jamur pada telur patin'
+    notes: 'Pencegahan infeksi jamur pada telur patin',
+    technicianName: 'Siti Rahmah, A.Md (Teknisi)',
+    pokjaStatus: 'Pending',
+    verifiedByPokja: undefined,
+    kasubbagStatus: 'Pending',
+    acknowledgedByKasubbag: undefined,
+    kepalaStatus: 'Pending',
+    approvedByKepalaUPTD: undefined
+  }
+];
+
+const DEFAULT_SPJ_SUB_KEGIATAN: SpjSubKegiatanRecord[] = [
+  {
+    id: 'spj-1',
+    kodeSubKegiatan: '1.02.02.2.01.0003',
+    namaSubKegiatan: 'Penyediaan Benih dan Induk Ikan Air Tawar/Payau/Laut',
+    kodeRekening: '5.1.02.01.01.0024',
+    namaRekening: 'Belanja Bahan-Bahan Pakan Ikan & Suplemen',
+    nomorSpj: 'SPJ/001/BBKI/2026',
+    tanggalSpj: '2026-08-02',
+    pptkName: 'Irwan Saputra, S.Pi (PPTK Sub Kegiatan)',
+    bendaharaName: 'Siti Rahmah, A.Md (Bendahara Pembantu)',
+    penerimaName: 'Toko Pakan Bahari Kotabaru',
+    uraianBelanja: 'Pembelian Pakan Formulasi Pellet Tenggelam Patin & Bandeng (500 kg)',
+    nominalRp: 7500000,
+    paguSubKegiatan: 75000000,
+    bulan: '2026-08',
+    statusSpj: 'Lengkap',
+    buktiUrl: 'Kuitansi_Pellet_August2026.pdf',
+    catatan: 'Kuitansi & nota toko lengkap dengan materai 10.000',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'spj-2',
+    kodeSubKegiatan: '1.02.02.2.01.0003',
+    namaSubKegiatan: 'Penyediaan Benih dan Induk Ikan Air Tawar/Payau/Laut',
+    kodeRekening: '5.1.02.01.01.0052',
+    namaRekening: 'Belanja Alat/Bahan untuk Kegiatan Kantor & Operasional Balai',
+    nomorSpj: 'SPJ/002/BBKI/2026',
+    tanggalSpj: '2026-08-05',
+    pptkName: 'Irwan Saputra, S.Pi (PPTK Sub Kegiatan)',
+    bendaharaName: 'Siti Rahmah, A.Md (Bendahara Pembantu)',
+    penerimaName: 'CV. Saijaan Sarana Utama Kotabaru',
+    uraianBelanja: 'Pengadaan Alat Pengukur Kualitas Air (DO Meter & Refraktometer Salinitas)',
+    nominalRp: 4850000,
+    paguSubKegiatan: 75000000,
+    bulan: '2026-08',
+    statusSpj: 'Disetujui PA',
+    buktiUrl: 'Baster_DoMeter_Refraktometer.pdf',
+    catatan: 'Disetujui Pengguna Anggaran (Dinas Perikanan Kotabaru)',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'spj-3',
+    kodeSubKegiatan: '1.02.02.2.01.0004',
+    namaSubKegiatan: 'Pengembangan Budidaya Air Payau dan Laut UPTD BBKI Kotabaru',
+    kodeRekening: '5.1.02.04.01.0001',
+    namaRekening: 'Belanja Perjalanan Dinas Biasa / Monitoring Kolam Kelompok',
+    nomorSpj: 'SPJ/003/BBKI/2026',
+    tanggalSpj: '2026-08-07',
+    pptkName: 'Bambang Haryanto, S.St (PPTK Sub Kegiatan)',
+    bendaharaName: 'Siti Rahmah, A.Md (Bendahara Pembantu)',
+    penerimaName: 'Tim Monitoring Pembudidaya Gedambaan',
+    uraianBelanja: 'Perjalanan Dinas Pendampingan dan Sampling Kesehatan Ikan Pembudidaya Teluk Masjid',
+    nominalRp: 2400000,
+    paguSubKegiatan: 50000000,
+    bulan: '2026-08',
+    statusSpj: 'Verifikasi PPTK',
+    buktiUrl: 'SPD_Laporan_Perjadin_TelukMasjid.pdf',
+    catatan: 'Sedang diverifikasi berkas SPD oleh PPTK',
+    createdAt: new Date().toISOString(),
   }
 ];
 
@@ -1230,6 +1363,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : DEFAULT_PAKAN_BUATAN;
   });
 
+  const [spjSubKegiatanRecords, setSpjSubKegiatanRecords] = useState<SpjSubKegiatanRecord[]>(() => {
+    const saved = localStorage.getItem('uptd_spj_sub_kegiatan');
+    return saved ? JSON.parse(saved) : DEFAULT_SPJ_SUB_KEGIATAN;
+  });
+
   const [employees, setEmployees] = useState<Employee[]>(() => {
     const saved = localStorage.getItem('uptd_employees');
     const baseList = saved ? JSON.parse(saved) : [];
@@ -1354,6 +1492,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('uptd_pakan_buatan_records', JSON.stringify(pakanBuatanRecords));
   }, [pakanBuatanRecords]);
+
+  useEffect(() => {
+    localStorage.setItem('uptd_spj_sub_kegiatan', JSON.stringify(spjSubKegiatanRecords));
+  }, [spjSubKegiatanRecords]);
 
   useEffect(() => {
     localStorage.setItem('uptd_employees', JSON.stringify(employees));
@@ -1768,11 +1910,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // -- Daily Work Logs
-  const addWorkLog = (logData: Omit<DailyWorkLog, 'id' | 'date'>) => {
+  const addWorkLog = (logData: (Omit<DailyWorkLog, 'id'> & { date?: string }) | Omit<DailyWorkLog, 'id' | 'date'>) => {
     const newLog: DailyWorkLog = {
       ...logData,
       id: `log-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: ('date' in logData && logData.date) ? logData.date : new Date().toISOString().slice(0, 10),
     };
     setWorkLogs(prev => [newLog, ...prev]);
     addNotification(`Kinerja Harian diajukan oleh ${newLog.employeeName}`);
@@ -1979,6 +2121,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // -- Laporan SPJ Sub Kegiatan
+  const addSpjSubKegiatanRecord = (recordData: Omit<SpjSubKegiatanRecord, 'id' | 'createdAt'>) => {
+    const newRecord: SpjSubKegiatanRecord = {
+      ...recordData,
+      id: `spj-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setSpjSubKegiatanRecords(prev => [newRecord, ...prev]);
+    addNotification(`Dokumen SPJ Sub-Kegiatan (${newRecord.nomorSpj}) berhasil ditambahkan.`);
+  };
+
+  const updateSpjSubKegiatanRecord = (updatedRecord: SpjSubKegiatanRecord) => {
+    setSpjSubKegiatanRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    addNotification(`Dokumen SPJ Sub-Kegiatan (${updatedRecord.nomorSpj}) berhasil diperbarui.`);
+  };
+
+  const deleteSpjSubKegiatanRecord = (id: string) => {
+    const rec = spjSubKegiatanRecords.find(r => r.id === id);
+    if (rec) {
+      setSpjSubKegiatanRecords(prev => prev.filter(r => r.id !== id));
+      addNotification(`Dokumen SPJ Sub-Kegiatan (${rec.nomorSpj}) berhasil dihapus.`);
+    }
+  };
+
   // -- Production Records
   const addProductionRecord = (prodData: Omit<ProductionRecord, 'id'>) => {
     const newProd: ProductionRecord = {
@@ -2118,6 +2284,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addPakanBuatanRecord,
         updatePakanBuatanRecord,
         deletePakanBuatanRecord,
+        spjSubKegiatanRecords,
+        addSpjSubKegiatanRecord,
+        updateSpjSubKegiatanRecord,
+        deleteSpjSubKegiatanRecord,
       }}
     >
       {children}

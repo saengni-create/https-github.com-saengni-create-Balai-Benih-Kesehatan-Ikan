@@ -287,6 +287,13 @@ export interface BudidayaTransaction {
   unitPrice: number;
   totalPrice: number; // Volume * UnitPrice
   notes?: string;
+  technicianName?: string; // Nama teknisi yang input data utama
+  verifiedByPokja?: string; // Nama Ketua Pokja Verifikasi
+  pokjaStatus?: 'Pending' | 'Terverifikasi' | 'Ditolak';
+  acknowledgedByKasubbag?: string; // Nama Kasubbag TU Mengetahui
+  kasubbagStatus?: 'Pending' | 'Diketahui' | 'Ditolak';
+  approvedByKepalaUPTD?: string; // Nama Kepala UPTD Disetujui
+  kepalaStatus?: 'Pending' | 'Disetujui' | 'Ditolak';
 }
 
 export type SecretariatDocType = 'Surat Masuk' | 'Surat Keluar' | 'Nota Dinas' | 'Surat Tugas' | 'Surat Undangan' | 'Surat Ijin' | 'Surat Pesanan';
@@ -337,6 +344,28 @@ export interface PakanBuatanRecord {
   catatan?: string;
   createdAt: string;
 }
+
+export interface SpjSubKegiatanRecord {
+  id: string;
+  kodeSubKegiatan: string; // e.g. "1.02.02.2.01.0003"
+  namaSubKegiatan: string; // e.g. "Penyediaan Benih dan Induk Ikan Air Tawar/Payau/Laut"
+  kodeRekening: string; // e.g. "5.1.02.01.01.0024"
+  namaRekening: string; // e.g. "Belanja Bahan Pakan Ikan & Suplemen"
+  nomorSpj: string; // e.g. "SPJ/001/BBKI/2026"
+  tanggalSpj: string; // e.g. "2026-08-01"
+  pptkName: string; // Pejabat Pelaksana Teknis Kegiatan
+  bendaharaName: string; // Bendahara Pengeluaran Pembantu
+  penerimaName: string; // Penerima / Penyedia / Pihak Ketiga
+  uraianBelanja: string; // Keperluan belanja SPJ
+  nominalRp: number; // Jumlah total nominal SPJ
+  paguSubKegiatan: number; // Total Pagu Anggaran Sub-Kegiatan
+  bulan: string; // e.g. "2026-08"
+  statusSpj: 'Verifikasi PPTK' | 'Lengkap' | 'Belum Lengkap' | 'Disetujui PA';
+  buktiUrl?: string; // Nama berkas / bukti kuitansi
+  catatan?: string;
+  createdAt: string;
+}
+
 
 
 

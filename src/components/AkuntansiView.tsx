@@ -306,7 +306,7 @@ export const AkuntansiView: React.FC = () => {
 
   const canManageAssets = ['Kepala UPTD', 'Bendahara', 'Kasubbag TU'].includes(currentUser.role);
 
-  const isBendaharaOrKepala = ['Kepala UPTD', 'Bendahara'].includes(currentUser.role);
+  const isBendaharaOrKepala = ['Kepala UPTD', 'Bendahara', 'Kasubbag TU'].includes(currentUser.role);
 
   return (
     <div id="akuntansi-view" className="space-y-6">
@@ -480,7 +480,7 @@ export const AkuntansiView: React.FC = () => {
                 <th className="px-4 py-3">Deskripsi Rincian</th>
                 <th className="px-4 py-3">Jumlah (IDR)</th>
                 <th className="px-4 py-3">Pencatat</th>
-                {currentUser.role === 'Kepala UPTD' && <th className="px-4 py-3 text-right">Aksi</th>}
+                {isBendaharaOrKepala && <th className="px-4 py-3 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
@@ -510,7 +510,7 @@ export const AkuntansiView: React.FC = () => {
                       Rp {t.amount.toLocaleString('id-ID')}
                     </td>
                     <td className="px-4 py-3 text-slate-500 text-[10px]">{t.recordedBy}</td>
-                    {currentUser.role === 'Kepala UPTD' && (
+                    {isBendaharaOrKepala && (
                       <td className="px-4 py-3 text-right">
                         <button
                           id={`delete-trans-btn-${t.id}`}

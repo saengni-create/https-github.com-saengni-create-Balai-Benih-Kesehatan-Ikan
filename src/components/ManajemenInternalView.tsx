@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { DailyWorkLog, ProductionRecord, Employee, UserRole, BudidayaCycle, BudidayaTransaction, BudidayaItemType, SecretariatDocType, SecretariatRecord, PakanAlamiRecord, PakanBuatanRecord } from '../types';
+import { DailyWorkLog, ProductionRecord, Employee, UserRole, BudidayaCycle, BudidayaTransaction, BudidayaItemType, SecretariatDocType, SecretariatRecord, PakanAlamiRecord, PakanBuatanRecord, SpjSubKegiatanRecord } from '../types';
 import {
   FolderLock,
   Plus,
@@ -43,7 +43,15 @@ import {
   FolderOpen,
   AlertCircle,
   Leaf,
-  Package
+  Package,
+  Clock,
+  FileCheck,
+  Receipt,
+  Building,
+  PieChart,
+  Search,
+  Lock,
+  ShieldAlert
 } from 'lucide-react';
 
 export const generateDefaultUsername = (name: string): string => {
@@ -51,6 +59,26 @@ export const generateDefaultUsername = (name: string): string => {
   clean = clean.split(',')[0];
   clean = clean.trim().toLowerCase().replace(/[^a-z0-9]/gi, '');
   return clean || 'karyawan';
+};
+
+export const getIndonesianDayName = (dateStr: string): string => {
+  if (!dateStr) return '-';
+  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const parts = dateStr.split('-');
+  if (parts.length === 3) {
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    const d = new Date(year, month, day);
+    if (!isNaN(d.getTime())) {
+      return days[d.getDay()];
+    }
+  }
+  const d = new Date(dateStr);
+  if (!isNaN(d.getTime())) {
+    return days[d.getDay()];
+  }
+  return '-';
 };
 
 export const ManajemenInternalView: React.FC = () => {
@@ -93,13 +121,57 @@ export const ManajemenInternalView: React.FC = () => {
     pakanBuatanRecords,
     addPakanBuatanRecord,
     updatePakanBuatanRecord,
-    deletePakanBuatanRecord
+    deletePakanBuatanRecord,
+    spjSubKegiatanRecords,
+    addSpjSubKegiatanRecord,
+    updateSpjSubKegiatanRecord,
+    deleteSpjSubKegiatanRecord
   } = useApp();
+
+  const canAccessRestrictedReports = (user: { name?: string; role?: string } | null): boolean => {
+    if (!user) return false;
+    const role = (user.role || '').toLowerCase();
+    const name = (user.name || '').toLowerCase();
+
+    // Explicitly exclude Norsinah, Musahayu, Teknisi, and Ketua Pokja
+    if (name.includes('norsinah') || name.includes('musahayu')) {
+      return false;
+    }
+    if (role.includes('teknisi') || role.includes('pokja') || role.includes('ketua pokja')) {
+      return false;
+    }
+
+    // Allowed users / roles:
+    // 1. Kepala UPTD
+    if (role.includes('kepala uptd') || (role.includes('kepala') && !role.includes('pokja')) || name.includes('kepala uptd') || name.includes('susi aengraini')) {
+      return true;
+    }
+    // 2. Kasubbag TU
+    if (role.includes('kasubbag tu') || role.includes('kasubbag') || name.includes('kasubbag') || name.includes('marzuki')) {
+      return true;
+    }
+    // 3. Radiatul Adawiah
+    if (name.includes('radiatul adawiah') || name.includes('radiatul') || name.includes('adawiah')) {
+      return true;
+    }
+    // 4. Muhammad Erwin
+    if (name.includes('muhammad erwin') || name.includes('erwin')) {
+      return true;
+    }
+    // 5. Muhammad Rafsan Jani
+    if (name.includes('muhammad rafsan jani') || name.includes('rafsan jani') || name.includes('rafsan')) {
+      return true;
+    }
+
+    return false;
+  };
+
+  const isRestrictedAuthorized = canAccessRestrictedReports(currentUser);
 
   const uniqueProductionPools = Array.from(new Set(productionRecords.map((r) => r.poolId)));
   const uniqueProductionFish = Array.from(new Set(productionRecords.map((r) => r.fishName)));
 
-  const [activeSubTab, setActiveSubTab] = useState<'worklogs' | 'production' | 'employees' | 'budidaya' | 'secretariat'>('worklogs');
+  const [activeSubTab, setActiveSubTab] = useState<'worklogs' | 'production' | 'employees' | 'budidaya' | 'secretariat' | 'spj'>('worklogs');
 
   // Modal states - Employee Form
   const [showEmployeeModal, setShowEmployeeModal] = useState(false);
@@ -120,6 +192,7 @@ export const ManajemenInternalView: React.FC = () => {
 
   // Modal states - Worklog Form
   const [showLogModal, setShowLogModal] = useState(false);
+  const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [logActivity, setLogActivity] = useState('');
   const [logHours, setLogHours] = useState(8);
   const [logImageUrl, setLogImageUrl] = useState('');
@@ -155,6 +228,13 @@ export const ManajemenInternalView: React.FC = () => {
   const [btUnit, setBtUnit] = useState('kg');
   const [btUnitPrice, setBtUnitPrice] = useState(0);
   const [btNotes, setBtNotes] = useState('');
+  const [btTechnicianName, setBtTechnicianName] = useState('');
+  const [btPokjaStatus, setBtPokjaStatus] = useState<'Pending' | 'Terverifikasi' | 'Ditolak'>('Pending');
+  const [btVerifiedByPokja, setBtVerifiedByPokja] = useState('');
+  const [btKasubbagStatus, setBtKasubbagStatus] = useState<'Pending' | 'Diketahui' | 'Ditolak'>('Pending');
+  const [btAcknowledgedByKasubbag, setBtAcknowledgedByKasubbag] = useState('');
+  const [btKepalaStatus, setBtKepalaStatus] = useState<'Pending' | 'Disetujui' | 'Ditolak'>('Pending');
+  const [btApprovedByKepalaUPTD, setBtApprovedByKepalaUPTD] = useState('');
 
   // Filter States for Transactions
   const [filterBtCycleId, setFilterBtCycleId] = useState('Semua');
@@ -521,6 +601,282 @@ export const ManajemenInternalView: React.FC = () => {
     setShowRecapUploadModal(false);
   };
 
+  // --- Laporan SPJ Sub Kegiatan local states
+  const [showSpjModal, setShowSpjModal] = useState(false);
+  const [editingSpj, setEditingSpj] = useState<SpjSubKegiatanRecord | null>(null);
+  const [spjKodeSubKegiatan, setSpjKodeSubKegiatan] = useState('1.02.02.2.01.0003');
+  const [spjNamaSubKegiatan, setSpjNamaSubKegiatan] = useState('Penyediaan Benih dan Induk Ikan Air Tawar/Payau/Laut');
+  const [spjKodeRekening, setSpjKodeRekening] = useState('5.1.02.01.01.0024');
+  const [spjNamaRekening, setSpjNamaRekening] = useState('Belanja Bahan-Bahan Pakan Ikan & Suplemen');
+  const [spjNomorSpj, setSpjNomorSpj] = useState('');
+  const [spjTanggalSpj, setSpjTanggalSpj] = useState(() => new Date().toISOString().slice(0, 10));
+  const [spjPptkName, setSpjPptkName] = useState('Irwan Saputra, S.Pi (PPTK Sub Kegiatan)');
+  const [spjBendaharaName, setSpjBendaharaName] = useState('Siti Rahmah, A.Md (Bendahara Pembantu)');
+  const [spjPenerimaName, setSpjPenerimaName] = useState('');
+  const [spjUraianBelanja, setSpjUraianBelanja] = useState('');
+  const [spjNominalRp, setSpjNominalRp] = useState<number>(0);
+  const [spjPaguSubKegiatan, setSpjPaguSubKegiatan] = useState<number>(75000000);
+  const [spjBulan, setSpjBulan] = useState(() => new Date().toISOString().slice(0, 7));
+  const [spjStatusSpj, setSpjStatusSpj] = useState<'Verifikasi PPTK' | 'Lengkap' | 'Belum Lengkap' | 'Disetujui PA'>('Lengkap');
+  const [spjBuktiUrl, setSpjBuktiUrl] = useState('');
+  const [spjCatatan, setSpjCatatan] = useState('');
+
+  // SPJ Filters
+  const [filterSpjSubKegiatan, setFilterSpjSubKegiatan] = useState('Semua');
+  const [filterSpjBulan, setFilterSpjBulan] = useState('Semua');
+  const [filterSpjStatus, setFilterSpjStatus] = useState('Semua');
+  const [searchSpjText, setSearchSpjText] = useState('');
+
+  // SPJ Print Modal
+  const [showSpjPrintModal, setShowSpjPrintModal] = useState(false);
+  const [selectedSpjForPrint, setSelectedSpjForPrint] = useState<SpjSubKegiatanRecord | null>(null);
+
+  const handleOpenSpjModal = (record: SpjSubKegiatanRecord | null = null) => {
+    if (record) {
+      setEditingSpj(record);
+      setSpjKodeSubKegiatan(record.kodeSubKegiatan);
+      setSpjNamaSubKegiatan(record.namaSubKegiatan);
+      setSpjKodeRekening(record.kodeRekening);
+      setSpjNamaRekening(record.namaRekening);
+      setSpjNomorSpj(record.nomorSpj);
+      setSpjTanggalSpj(record.tanggalSpj);
+      setSpjPptkName(record.pptkName);
+      setSpjBendaharaName(record.bendaharaName);
+      setSpjPenerimaName(record.penerimaName);
+      setSpjUraianBelanja(record.uraianBelanja);
+      setSpjNominalRp(record.nominalRp);
+      setSpjPaguSubKegiatan(record.paguSubKegiatan);
+      setSpjBulan(record.bulan);
+      setSpjStatusSpj(record.statusSpj);
+      setSpjBuktiUrl(record.buktiUrl || '');
+      setSpjCatatan(record.catatan || '');
+    } else {
+      setEditingSpj(null);
+      setSpjKodeSubKegiatan('1.02.02.2.01.0003');
+      setSpjNamaSubKegiatan('Penyediaan Benih dan Induk Ikan Air Tawar/Payau/Laut');
+      setSpjKodeRekening('5.1.02.01.01.0024');
+      setSpjNamaRekening('Belanja Bahan-Bahan Pakan Ikan & Suplemen');
+      setSpjNomorSpj(`SPJ/${String(spjSubKegiatanRecords.length + 1).padStart(3, '0')}/BBKI/2026`);
+      setSpjTanggalSpj(new Date().toISOString().slice(0, 10));
+      setSpjPptkName('Irwan Saputra, S.Pi (PPTK Sub Kegiatan)');
+      setSpjBendaharaName('Siti Rahmah, A.Md (Bendahara Pembantu)');
+      setSpjPenerimaName('');
+      setSpjUraianBelanja('');
+      setSpjNominalRp(0);
+      setSpjPaguSubKegiatan(75000000);
+      setSpjBulan(new Date().toISOString().slice(0, 7));
+      setSpjStatusSpj('Lengkap');
+      setSpjBuktiUrl('');
+      setSpjCatatan('');
+    }
+    setShowSpjModal(true);
+  };
+
+  const handleSaveSpjSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingSpj) {
+      updateSpjSubKegiatanRecord({
+        ...editingSpj,
+        kodeSubKegiatan: spjKodeSubKegiatan,
+        namaSubKegiatan: spjNamaSubKegiatan,
+        kodeRekening: spjKodeRekening,
+        namaRekening: spjNamaRekening,
+        nomorSpj: spjNomorSpj,
+        tanggalSpj: spjTanggalSpj,
+        pptkName: spjPptkName,
+        bendaharaName: spjBendaharaName,
+        penerimaName: spjPenerimaName,
+        uraianBelanja: spjUraianBelanja,
+        nominalRp: Number(spjNominalRp),
+        paguSubKegiatan: Number(spjPaguSubKegiatan),
+        bulan: spjBulan,
+        statusSpj: spjStatusSpj,
+        buktiUrl: spjBuktiUrl || undefined,
+        catatan: spjCatatan || undefined,
+      });
+    } else {
+      addSpjSubKegiatanRecord({
+        kodeSubKegiatan: spjKodeSubKegiatan,
+        namaSubKegiatan: spjNamaSubKegiatan,
+        kodeRekening: spjKodeRekening,
+        namaRekening: spjNamaRekening,
+        nomorSpj: spjNomorSpj,
+        tanggalSpj: spjTanggalSpj,
+        pptkName: spjPptkName,
+        bendaharaName: spjBendaharaName,
+        penerimaName: spjPenerimaName,
+        uraianBelanja: spjUraianBelanja,
+        nominalRp: Number(spjNominalRp),
+        paguSubKegiatan: Number(spjPaguSubKegiatan),
+        bulan: spjBulan,
+        statusSpj: spjStatusSpj,
+        buktiUrl: spjBuktiUrl || undefined,
+        catatan: spjCatatan || undefined,
+      });
+    }
+    setShowSpjModal(false);
+  };
+
+  const getFilteredSpjRecords = () => {
+    return spjSubKegiatanRecords.filter(rec => {
+      const matchSub = filterSpjSubKegiatan === 'Semua' || rec.namaSubKegiatan === filterSpjSubKegiatan || rec.kodeSubKegiatan === filterSpjSubKegiatan;
+      const matchBulan = filterSpjBulan === 'Semua' || rec.bulan === filterSpjBulan;
+      const matchStatus = filterSpjStatus === 'Semua' || rec.statusSpj === filterSpjStatus;
+      const search = searchSpjText.toLowerCase();
+      const matchSearch = !search ||
+        rec.nomorSpj.toLowerCase().includes(search) ||
+        rec.uraianBelanja.toLowerCase().includes(search) ||
+        rec.penerimaName.toLowerCase().includes(search) ||
+        rec.kodeRekening.toLowerCase().includes(search) ||
+        rec.namaRekening.toLowerCase().includes(search);
+
+      return matchSub && matchBulan && matchStatus && matchSearch;
+    });
+  };
+
+  const handlePrintSpjDocument = (singleRecord?: SpjSubKegiatanRecord) => {
+    const listToPrint = singleRecord ? [singleRecord] : getFilteredSpjRecords();
+    const todayStr = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const subKegiatanName = singleRecord ? singleRecord.namaSubKegiatan : (filterSpjSubKegiatan !== 'Semua' ? filterSpjSubKegiatan : 'Seluruh Sub-Kegiatan UPTD BBKI Kotabaru');
+    const pptkName = singleRecord ? singleRecord.pptkName : 'Irwan Saputra, S.Pi (PPTK Sub Kegiatan)';
+    const bendaharaName = singleRecord ? singleRecord.bendaharaName : 'Siti Rahmah, A.Md (Bendahara Pembantu)';
+    const kepalaName = currentUser.name || 'Susi Aengraini, S.Pi, M.Pi';
+
+    const totalNominal = listToPrint.reduce((acc, r) => acc + r.nominalRp, 0);
+    const paguTotal = listToPrint.length > 0 ? listToPrint[0].paguSubKegiatan : 75000000;
+    const sisaPagu = paguTotal - totalNominal;
+
+    const rowsHtml = listToPrint.map((rec, idx) => `
+      <tr>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center; font-size: 10px;">${idx + 1}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; font-family: monospace; font-size: 10px; font-weight: bold;">${rec.nomorSpj}<br/><span style="font-weight: normal; color: #64748b;">${getIndonesianDayName(rec.tanggalSpj)}, ${rec.tanggalSpj}</span></td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 10px;"><strong>${rec.kodeRekening}</strong><br/>${rec.namaRekening}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 10px;">${rec.uraianBelanja}<br/><em style="color: #475569;">Penerima: ${rec.penerimaName}</em></td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 10px; text-align: right; font-weight: bold;">Rp ${rec.nominalRp.toLocaleString('id-ID')}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 6px; font-size: 10px; text-align: center;">${rec.statusSpj}</td>
+      </tr>
+    `).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Laporan SPJ Sub Kegiatan - UPTD BBKI Kotabaru</title>
+        <style>
+          body { font-family: 'Arial', sans-serif; margin: 20px; color: #0f172a; }
+          .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 15px; }
+          .kop h2 { margin: 0; text-transform: uppercase; font-size: 15px; }
+          .kop h3 { margin: 2px 0; text-transform: uppercase; font-size: 13px; font-weight: bold; }
+          .kop p { margin: 2px 0; font-size: 10px; color: #475569; }
+          .title { text-align: center; font-weight: bold; text-transform: uppercase; font-size: 13px; margin-bottom: 15px; }
+          .meta-table { width: 100%; margin-bottom: 15px; font-size: 11px; border-collapse: collapse; }
+          .meta-table td { padding: 3px 6px; vertical-align: top; }
+          .main-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+          .main-table th { border: 1px solid #94a3b8; background-color: #f1f5f9; padding: 8px; font-weight: bold; text-align: center; }
+          .main-table td { border: 1px solid #cbd5e1; }
+          .summary-box { margin-top: 15px; padding: 10px; border: 1px solid #cbd5e1; background-color: #f8fafc; font-size: 11px; }
+          .sig-table { width: 100%; margin-top: 35px; border: none; font-size: 11px; }
+          .sig-table td { text-align: center; vertical-align: top; width: 33.3%; }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h2>Pemerintah Kabupaten Kotabaru</h2>
+          <h2>Dinas Perikanan</h2>
+          <h3>UPTD. Balai Benih Kesehatan Ikan</h3>
+          <p>Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+        </div>
+
+        <div class="title">LAPORAN PERTANGGUNGJAWABAN (SPJ) SUB KEGIATAN</div>
+
+        <table class="meta-table">
+          <tr>
+            <td style="width: 22%; font-weight: bold;">Sub Kegiatan</td>
+            <td style="width: 2%;">:</td>
+            <td>${subKegiatanName}</td>
+          </tr>
+          <tr>
+            <td style="font-weight: bold;">Tahun Anggaran</td>
+            <td>:</td>
+            <td>TA 2026</td>
+          </tr>
+          <tr>
+            <td style="font-weight: bold;">PPTK Sub Kegiatan</td>
+            <td>:</td>
+            <td>${pptkName}</td>
+          </tr>
+          <tr>
+            <td style="font-weight: bold;">Bendahara Pembantu</td>
+            <td>:</td>
+            <td>${bendaharaName}</td>
+          </tr>
+        </table>
+
+        <table class="main-table">
+          <thead>
+            <tr>
+              <th style="width: 4%;">No</th>
+              <th style="width: 18%;">No. SPJ / Tanggal</th>
+              <th style="width: 22%;">Kode &amp; Nama Rekening</th>
+              <th style="width: 32%;">Uraian Belanja &amp; Penerima</th>
+              <th style="width: 14%;">Nominal (Rp)</th>
+              <th style="width: 10%;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="summary-box">
+          <table style="width: 100%; border: none;">
+            <tr>
+              <td><strong>Total Pagu Anggaran Sub Kegiatan:</strong> Rp ${paguTotal.toLocaleString('id-ID')}</td>
+              <td><strong>Total Realisasi SPJ:</strong> Rp ${totalNominal.toLocaleString('id-ID')}</td>
+              <td><strong>Sisa Pagu Anggaran:</strong> <span style="color: ${sisaPagu >= 0 ? '#16a34a' : '#dc2626'}; font-weight: bold;">Rp ${sisaPagu.toLocaleString('id-ID')}</span></td>
+            </tr>
+          </table>
+        </div>
+
+        <table class="sig-table">
+          <tr>
+            <td>
+              Mengetahui,<br/><strong>PPTK Sub Kegiatan</strong>
+              <br/><br/><br/><br/>
+              <u><strong>${pptkName}</strong></u>
+            </td>
+            <td>
+              <strong>Bendahara Pengeluaran Pembantu</strong>
+              <br/><br/><br/><br/>
+              <u><strong>${bendaharaName}</strong></u>
+            </td>
+            <td>
+              Kotabaru, ${todayStr}<br/>Menyetujui,<br/><strong>Kepala UPTD. BBKI Kotabaru</strong>
+              <br/><br/><br/><br/>
+              <u><strong>${kepalaName}</strong></u>
+            </td>
+          </tr>
+        </table>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   // Modal states - Production Form
   const [showProdModal, setShowProdModal] = useState(false);
   const [editingProd, setEditingProd] = useState<ProductionRecord | null>(null);
@@ -620,6 +976,7 @@ export const ManajemenInternalView: React.FC = () => {
 
   // Handlers - Daily Worklogs
   const handleOpenLogModal = () => {
+    setLogDate(new Date().toISOString().slice(0, 10));
     setLogActivity('');
     setLogHours(8);
     setLogImageUrl('');
@@ -666,6 +1023,7 @@ export const ManajemenInternalView: React.FC = () => {
     addWorkLog({
       employeeName: currentUser.name,
       role: currentUser.role,
+      date: logDate,
       activity: logActivity,
       durationHours: Number(logHours),
       status: 'Diajukan', // Submitted for review
@@ -804,6 +1162,30 @@ export const ManajemenInternalView: React.FC = () => {
   };
 
   // Handlers - Budidaya Transactions (Data Utama)
+  const handleVerifyPokja = (trans: BudidayaTransaction) => {
+    updateBudidayaTransaction({
+      ...trans,
+      pokjaStatus: 'Terverifikasi',
+      verifiedByPokja: `${currentUser.name} (Ketua Tim Pokja)`
+    });
+  };
+
+  const handleAcknowledgeKasubbag = (trans: BudidayaTransaction) => {
+    updateBudidayaTransaction({
+      ...trans,
+      kasubbagStatus: 'Diketahui',
+      acknowledgedByKasubbag: `${currentUser.name} (Kasubbag TU)`
+    });
+  };
+
+  const handleApproveKepala = (trans: BudidayaTransaction) => {
+    updateBudidayaTransaction({
+      ...trans,
+      kepalaStatus: 'Disetujui',
+      approvedByKepalaUPTD: `${currentUser.name} (Kepala UPTD)`
+    });
+  };
+
   const handleOpenBudidayaTransModal = (trans: BudidayaTransaction | null = null) => {
     if (trans) {
       setSelectedBudidayaTransForEdit(trans);
@@ -816,6 +1198,13 @@ export const ManajemenInternalView: React.FC = () => {
       setBtUnit(trans.unit);
       setBtUnitPrice(trans.unitPrice);
       setBtNotes(trans.notes || '');
+      setBtTechnicianName(trans.technicianName || currentUser.name);
+      setBtPokjaStatus(trans.pokjaStatus || 'Pending');
+      setBtVerifiedByPokja(trans.verifiedByPokja || '');
+      setBtKasubbagStatus(trans.kasubbagStatus || 'Pending');
+      setBtAcknowledgedByKasubbag(trans.acknowledgedByKasubbag || '');
+      setBtKepalaStatus(trans.kepalaStatus || 'Pending');
+      setBtApprovedByKepalaUPTD(trans.approvedByKepalaUPTD || '');
     } else {
       setSelectedBudidayaTransForEdit(null);
       // Default to first active cycle's name, if any
@@ -828,6 +1217,13 @@ export const ManajemenInternalView: React.FC = () => {
       setBtUnit('kg');
       setBtUnitPrice(0);
       setBtNotes('');
+      setBtTechnicianName(currentUser.role === 'Teknisi' || currentUser.role === 'Staf' ? `${currentUser.name} (Teknisi)` : 'Bambang Haryanto, S.St (Teknisi)');
+      setBtPokjaStatus('Pending');
+      setBtVerifiedByPokja('');
+      setBtKasubbagStatus('Pending');
+      setBtAcknowledgedByKasubbag('');
+      setBtKepalaStatus('Pending');
+      setBtApprovedByKepalaUPTD('');
     }
     setShowBudidayaTransModal(true);
   };
@@ -866,7 +1262,14 @@ export const ManajemenInternalView: React.FC = () => {
       unit: btUnit,
       unitPrice: Number(btUnitPrice),
       totalPrice: Number(btVolume) * Number(btUnitPrice),
-      notes: btNotes || undefined
+      notes: btNotes || undefined,
+      technicianName: btTechnicianName || `${currentUser.name} (Teknisi)`,
+      pokjaStatus: btPokjaStatus,
+      verifiedByPokja: btVerifiedByPokja || (btPokjaStatus === 'Terverifikasi' ? 'Irwan Saputra (Ketua Tim Pokja)' : undefined),
+      kasubbagStatus: btKasubbagStatus,
+      acknowledgedByKasubbag: btAcknowledgedByKasubbag || (btKasubbagStatus === 'Diketahui' ? 'H. Marzuki, S.Pi (Kasubbag TU)' : undefined),
+      kepalaStatus: btKepalaStatus,
+      approvedByKepalaUPTD: btApprovedByKepalaUPTD || (btKepalaStatus === 'Disetujui' ? 'Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)' : undefined)
     };
 
     if (selectedBudidayaTransForEdit) {
@@ -1047,6 +1450,7 @@ export const ManajemenInternalView: React.FC = () => {
         return `
           <tr style="page-break-inside: avoid;">
             <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-size: 10px;">${index + 1}</td>
+            <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; color: #1d4ed8; font-size: 10px;">${getIndonesianDayName(log.date)}</td>
             <td style="border: 1px solid #cbd5e1; padding: 8px; font-family: 'Courier New', monospace; font-size: 10px; text-align: center;">${log.date}</td>
             ${selectedEmployeeName === 'all' ? `<td style="border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px;">${log.employeeName}<br/><span style="font-size: 8px; font-weight: normal; color: #64748b;">(${log.role})</span></td>` : ''}
             <td style="border: 1px solid #cbd5e1; padding: 8px; font-style: italic; font-size: 10px; line-height: 1.4;">
@@ -1082,7 +1486,7 @@ export const ManajemenInternalView: React.FC = () => {
             <div style="border: 1px solid #cbd5e1; padding: 12px; margin-bottom: 15px; background-color: #f8fafc; page-break-inside: avoid; border-radius: 6px;">
               <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; border: none;">
                 <tr>
-                  <td style="font-family: monospace; font-weight: bold; color: #2563eb; font-size: 10px; border: none; padding: 0;">Tanggal: ${log.date}</td>
+                  <td style="font-family: monospace; font-weight: bold; color: #2563eb; font-size: 10px; border: none; padding: 0;">Hari &amp; Tanggal: ${getIndonesianDayName(log.date)}, ${log.date}</td>
                   <td style="text-align: right; color: #64748b; font-size: 10px; border: none; padding: 0;">Durasi: ${log.durationHours} Jam</td>
                 </tr>
               </table>
@@ -1244,6 +1648,7 @@ export const ManajemenInternalView: React.FC = () => {
           <thead>
             <tr>
               <th style="text-align: center; width: 5%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">No</th>
+              <th style="width: 10%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Hari</th>
               <th style="width: 12%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Tanggal</th>
               ${selectedEmployeeName === 'all' ? '<th style="width: 18%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Pegawai (Peran)</th>' : ''}
               <th style="width: 32%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Aktivitas &amp; Kegiatan Kerja</th>
@@ -1351,18 +1756,34 @@ export const ManajemenInternalView: React.FC = () => {
           <Activity className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />
           <span>Input Data Operasional Budidaya</span>
         </button>
-        <button
-          id="tab-internal-secretariat"
-          className={`px-5 py-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
-            activeSubTab === 'secretariat'
-              ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-          onClick={() => setActiveSubTab('secretariat')}
-        >
-          <FileText className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
-          <span>Laporan Administrasi Kesekretariatan</span>
-        </button>
+        {isRestrictedAuthorized && (
+          <button
+            id="tab-internal-secretariat"
+            className={`px-5 py-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+              activeSubTab === 'secretariat'
+                ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+            onClick={() => setActiveSubTab('secretariat')}
+          >
+            <FileText className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
+            <span>Laporan Administrasi Kesekretariatan</span>
+          </button>
+        )}
+        {isRestrictedAuthorized && (
+          <button
+            id="tab-internal-spj"
+            className={`px-5 py-3 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+              activeSubTab === 'spj'
+                ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+            onClick={() => setActiveSubTab('spj')}
+          >
+            <Receipt className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
+            <span>Laporan SPJ Sub Kegiatan</span>
+          </button>
+        )}
       </div>
 
       {/* MODULE 1: Daily Performance Logs */}
@@ -1556,9 +1977,11 @@ export const ManajemenInternalView: React.FC = () => {
 
                     {/* Action footer */}
                     <div className="mt-4 pt-3 border-t border-slate-50 dark:border-slate-800 flex items-center justify-between">
-                      <span className="font-mono text-[9px] text-slate-400 flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        Tanggal Kerja: {log.date}
+                      <span className="font-mono text-[10px] text-slate-500 font-semibold flex items-center gap-1.5 flex-wrap">
+                        <Calendar className="h-3.5 w-3.5 text-blue-500" />
+                        <span>Hari: <strong className="text-blue-700 dark:text-blue-400 font-bold">{getIndonesianDayName(log.date)}</strong></span>
+                        <span className="text-slate-300 dark:text-slate-700">|</span>
+                        <span>Tanggal: <strong className="text-slate-700 dark:text-slate-300 font-bold">{log.date}</strong></span>
                       </span>
                       <div className="flex gap-1.5">
                         {showReviewButton && (
@@ -2247,12 +2670,16 @@ export const ManajemenInternalView: React.FC = () => {
                       <tr className="border-b border-slate-100 bg-slate-50/40 text-[10px] font-bold uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-900/20">
                         <th className="p-3">Tanggal</th>
                         <th className="p-3">Siklus Budidaya</th>
+                        <th className="p-3">Teknisi Input</th>
                         <th className="p-3">Kategori</th>
                         <th className="p-3">Nama Barang / Deskripsi</th>
                         <th className="p-3 text-right">Volume</th>
                         <th className="p-3">Satuan</th>
                         <th className="p-3 text-right">Harga Satuan</th>
                         <th className="p-3 text-right">Total Harga</th>
+                        <th className="p-3 text-center">Verifikasi Pokja</th>
+                        <th className="p-3 text-center">Mengetahui TU</th>
+                        <th className="p-3 text-center">Disetujui Kepala</th>
                         <th className="p-3 text-center">Aksi</th>
                       </tr>
                     </thead>
@@ -2268,7 +2695,7 @@ export const ManajemenInternalView: React.FC = () => {
                         if (filtered.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={9} className="p-8 text-center text-slate-400">
+                              <td colSpan={13} className="p-8 text-center text-slate-400">
                                 Tidak ada data operasional yang ditemukan.
                               </td>
                             </tr>
@@ -2284,6 +2711,12 @@ export const ManajemenInternalView: React.FC = () => {
                               <td className="p-3">
                                 <span className="font-bold block text-slate-800 dark:text-slate-200">{cycle ? cycle.name : 'Siklus Terhapus'}</span>
                                 <span className="text-[10px] text-slate-400">{cycle?.commodity}</span>
+                              </td>
+                              <td className="p-3 whitespace-nowrap">
+                                <span className="font-semibold text-xs block text-slate-700 dark:text-slate-300">
+                                  {t.technicianName || 'Bambang Haryanto, S.St'}
+                                </span>
+                                <span className="text-[9px] text-slate-400">Teknisi Input</span>
                               </td>
                               <td className="p-3 whitespace-nowrap">
                                 <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
@@ -2307,6 +2740,105 @@ export const ManajemenInternalView: React.FC = () => {
                               <td className="p-3 text-right font-mono font-bold text-slate-600 dark:text-slate-400">Rp {t.unitPrice.toLocaleString('id-ID')}</td>
                               <td className={`p-3 text-right font-mono font-extrabold ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                                 {isIncome ? '+' : '-'} Rp {t.totalPrice.toLocaleString('id-ID')}
+                              </td>
+                              {/* Verifikasi Ketua Pokja */}
+                              <td className="p-3 whitespace-nowrap text-center">
+                                {t.pokjaStatus === 'Terverifikasi' ? (
+                                  <div className="space-y-0.5 inline-block text-left">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                      <CheckCircle2 className="h-3 w-3" /> Terverifikasi
+                                    </span>
+                                    {t.verifiedByPokja && (
+                                      <span className="block text-[9px] text-slate-500 font-medium truncate max-w-[130px]" title={t.verifiedByPokja}>
+                                        {t.verifiedByPokja}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : t.pokjaStatus === 'Ditolak' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                    <XCircle className="h-3 w-3" /> Ditolak
+                                  </span>
+                                ) : (
+                                  <div className="space-y-1 inline-block text-center">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                      <Clock className="h-3 w-3" /> Pending
+                                    </span>
+                                    {(currentUser.role === 'Ketua Tim Pokja' || currentUser.role === 'Kepala UPTD') && (
+                                      <button
+                                        onClick={() => handleVerifyPokja(t)}
+                                        className="block w-full text-[9px] bg-teal-600 hover:bg-teal-700 text-white font-bold py-0.5 px-1.5 rounded transition-all shadow-xs cursor-pointer"
+                                      >
+                                        Verifikasi Pokja
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              {/* Mengetahui Kasubbag TU */}
+                              <td className="p-3 whitespace-nowrap text-center">
+                                {t.kasubbagStatus === 'Diketahui' ? (
+                                  <div className="space-y-0.5 inline-block text-left">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                                      <CheckCircle2 className="h-3 w-3" /> Diketahui
+                                    </span>
+                                    {t.acknowledgedByKasubbag && (
+                                      <span className="block text-[9px] text-slate-500 font-medium truncate max-w-[130px]" title={t.acknowledgedByKasubbag}>
+                                        {t.acknowledgedByKasubbag}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : t.kasubbagStatus === 'Ditolak' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                    <XCircle className="h-3 w-3" /> Ditolak
+                                  </span>
+                                ) : (
+                                  <div className="space-y-1 inline-block text-center">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                      <Clock className="h-3 w-3" /> Pending
+                                    </span>
+                                    {(currentUser.role === 'Kasubbag TU' || currentUser.role === 'Kepala UPTD') && (
+                                      <button
+                                        onClick={() => handleAcknowledgeKasubbag(t)}
+                                        className="block w-full text-[9px] bg-orange-600 hover:bg-orange-700 text-white font-bold py-0.5 px-1.5 rounded transition-all shadow-xs cursor-pointer"
+                                      >
+                                        Validasi TU
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              {/* Disetujui Kepala UPTD */}
+                              <td className="p-3 whitespace-nowrap text-center">
+                                {t.kepalaStatus === 'Disetujui' ? (
+                                  <div className="space-y-0.5 inline-block text-left">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                      <CheckCircle2 className="h-3 w-3" /> Disetujui
+                                    </span>
+                                    {t.approvedByKepalaUPTD && (
+                                      <span className="block text-[9px] text-slate-500 font-medium truncate max-w-[130px]" title={t.approvedByKepalaUPTD}>
+                                        {t.approvedByKepalaUPTD}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : t.kepalaStatus === 'Ditolak' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                                    <XCircle className="h-3 w-3" /> Ditolak
+                                  </span>
+                                ) : (
+                                  <div className="space-y-1 inline-block text-center">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                      <Clock className="h-3 w-3" /> Pending
+                                    </span>
+                                    {currentUser.role === 'Kepala UPTD' && (
+                                      <button
+                                        onClick={() => handleApproveKepala(t)}
+                                        className="block w-full text-[9px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-0.5 px-1.5 rounded transition-all shadow-xs cursor-pointer"
+                                      >
+                                        Setujui
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                               <td className="p-3">
                                 <div className="flex items-center justify-center gap-1.5">
@@ -3457,6 +3989,26 @@ export const ManajemenInternalView: React.FC = () => {
                 <p className="font-semibold text-slate-500 mt-1">Jabatan Peran: <strong className="text-blue-600">{currentUser.role}</strong></p>
               </div>
 
+              {/* Tanggal & Hari Input */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Tanggal Kerja *</label>
+                  <input
+                    type="date"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    value={logDate}
+                    onChange={(e) => setLogDate(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Hari (Otomatis)</label>
+                  <div className="w-full rounded-lg border border-slate-200 bg-slate-100 p-2.5 dark:border-slate-800 dark:bg-slate-900/60 font-bold text-blue-600 dark:text-blue-400 text-xs flex items-center justify-center">
+                    {getIndonesianDayName(logDate)}
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Durasi Jam Kerja Efektif</label>
                 <input
@@ -3776,7 +4328,8 @@ export const ManajemenInternalView: React.FC = () => {
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                         <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-8">No</th>
-                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 w-24">Tanggal</th>
+                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-16">Hari</th>
+                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-24">Tanggal</th>
                         {selectedEmployeeName === 'all' && (
                           <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 w-28">Pegawai (Peran)</th>
                         )}
@@ -3794,7 +4347,10 @@ export const ManajemenInternalView: React.FC = () => {
                             className="border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-900/30"
                           >
                             <td className="p-2 border-r border-slate-200 dark:border-slate-800 text-center">{index + 1}</td>
-                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-mono">
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 text-center font-bold text-blue-700 dark:text-blue-400">
+                              {getIndonesianDayName(log.date)}
+                            </td>
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 font-mono text-center">
                               {log.date}
                             </td>
                             {selectedEmployeeName === 'all' && (
@@ -4266,9 +4822,15 @@ export const ManajemenInternalView: React.FC = () => {
                     onChange={(e) => setEmpPokja(e.target.value)}
                   >
                     <option value="">Tanpa POKJA / Lainnya</option>
-                    <option value="POKJA PENGELOLA LAYANAN">POKJA PENGELOLA LAYANAN</option>
-                    <option value="POKJA PENGELOLA KESEHATAN IKAN DAN LINGKUNGAN BUDIDAYA">POKJA PENGELOLA KESEHATAN IKAN DAN LINGKUNGAN BUDIDAYA</option>
-                    <option value="POKJA PENGELOLA PERBENIHAN">POKJA PENGELOLA PERBENIHAN</option>
+                    <optgroup label="POKJA Ketua Tim">
+                      <option value="POKJA PENGELOLA PERBENIHAN DAN PAKAN MANDIRI">POKJA PENGELOLA PERBENIHAN DAN PAKAN MANDIRI</option>
+                      <option value="POKJA PENGELOLA KESEHATAN IKAN DAN LINGKUNGAN BUDIDAYA">POKJA PENGELOLA KESEHATAN IKAN DAN LINGKUNGAN BUDIDAYA</option>
+                    </optgroup>
+                    <optgroup label="POKJA Lainnya">
+                      <option value="POKJA PENGELOLA LAYANAN DAN TATA KELOLA">POKJA PENGELOLA LAYANAN DAN TATA KELOLA</option>
+                      <option value="POKJA PENGELOLA PRODUKSI DAN TEKNOLOGI BUDIDAYA">POKJA PENGELOLA PRODUKSI DAN TEKNOLOGI BUDIDAYA</option>
+                      <option value="POKJA PENGELOLA PRASARANA DAN SARANA BUDIDAYA">POKJA PENGELOLA PRASARANA DAN SARANA BUDIDAYA</option>
+                    </optgroup>
                   </select>
                 </div>
                 <div>
@@ -4528,7 +5090,48 @@ export const ManajemenInternalView: React.FC = () => {
 
       {/* MODULE 5: Laporan Administrasi Kesekretariatan */}
       {activeSubTab === 'secretariat' && (
-        <div className="space-y-6 animate-fade-in text-xs text-slate-700 dark:text-slate-300">
+        !isRestrictedAuthorized ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-8 text-center dark:border-amber-900/50 dark:bg-amber-950/20 my-6 shadow-xs animate-fade-in">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/50 mb-4">
+              <ShieldAlert className="h-8 w-8 text-amber-600 dark:text-amber-400" />
+            </div>
+            <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 mb-2">
+              Akses Dibatasi — Laporan Administrasi Kesekretariatan
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-lg mx-auto leading-relaxed mb-6">
+              Sesuai kebijakan UPTD BBKI Kotabaru, modul <strong>Laporan Administrasi Kesekretariatan</strong> secara khusus hanya dapat diakses oleh pejabat dan staf berwenang berikut:
+            </p>
+
+            <div className="inline-grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left text-xs bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs mb-6 max-w-md mx-auto">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-amber-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Kepala UPTD</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-amber-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Kasubbag TU</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Radiatul Adawiah</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Muhammad Erwin</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg sm:col-span-2 bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Muhammad Rafsan Jani</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 italic">
+              Pengguna saat ini: <strong>{currentUser?.name || 'Pengguna'}</strong> ({currentUser?.role || 'User'})
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-6 animate-fade-in text-xs text-slate-700 dark:text-slate-300">
           
           {/* Header Card */}
           <div className="rounded-xl border border-amber-100 bg-gradient-to-r from-amber-50/40 to-blue-50/20 p-5 dark:border-slate-800 dark:from-slate-900/40 dark:to-slate-950/20">
@@ -5264,6 +5867,565 @@ export const ManajemenInternalView: React.FC = () => {
             </div>
           )}
         </div>
+      </>
+    )
+  )}
+
+      {/* MODULE 6: Laporan SPJ Sub Kegiatan */}
+      {activeSubTab === 'spj' && (
+        !isRestrictedAuthorized ? (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-8 text-center dark:border-indigo-900/50 dark:bg-indigo-950/20 my-6 shadow-xs animate-fade-in">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/50 mb-4">
+              <ShieldAlert className="h-8 w-8 text-indigo-600 dark:text-indigo-400" />
+            </div>
+            <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 mb-2">
+              Akses Dibatasi — Laporan SPJ Sub Kegiatan
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-lg mx-auto leading-relaxed mb-6">
+              Sesuai kebijakan UPTD BBKI Kotabaru, modul <strong>Laporan SPJ Sub Kegiatan</strong> secara khusus hanya dapat diakses oleh pejabat dan staf berwenang berikut:
+            </p>
+
+            <div className="inline-grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left text-xs bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs mb-6 max-w-md mx-auto">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-indigo-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Kepala UPTD</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-indigo-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Kasubbag TU</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Radiatul Adawiah</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Muhammad Erwin</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 rounded-lg sm:col-span-2 bg-slate-50 dark:bg-slate-800/60">
+                <span className="h-2 w-2 rounded-full bg-blue-500"></span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">Muhammad Rafsan Jani</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 italic">
+              Pengguna saat ini: <strong>{currentUser?.name || 'Pengguna'}</strong> ({currentUser?.role || 'User'})
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-6 animate-fade-in">
+          {/* Top Bar Header */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                <span>Laporan SPJ Sub Kegiatan UPTD</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Pencatatan, pengarsipan, &amp; monitoring Surat Pertanggungjawaban (SPJ) Realisasi Anggaran Sub Kegiatan UPTD BBKI Kotabaru
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/50 transition-all shadow-xs cursor-pointer"
+                onClick={() => handlePrintSpjDocument()}
+              >
+                <Printer className="h-4 w-4" />
+                <span>Cetak Laporan SPJ (Kop Resmi)</span>
+              </button>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 transition-all cursor-pointer"
+                onClick={() => handleOpenSpjModal()}
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah SPJ Baru</span>
+              </button>
+            </div>
+          </div>
+
+          {/* SPJ KPI Metrics Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800/80 dark:bg-slate-900/60 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
+                <span className="font-semibold">Total Realisasi SPJ</span>
+                <DollarSign className="h-4 w-4 text-indigo-500" />
+              </div>
+              <p className="text-lg font-black text-slate-800 dark:text-slate-100">
+                Rp {getFilteredSpjRecords().reduce((acc, r) => acc + r.nominalRp, 0).toLocaleString('id-ID')}
+              </p>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                {getFilteredSpjRecords().length} Berkas SPJ Terdaftar
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800/80 dark:bg-slate-900/60 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
+                <span className="font-semibold">Total Pagu Sub-Kegiatan</span>
+                <PieChart className="h-4 w-4 text-blue-500" />
+              </div>
+              <p className="text-lg font-black text-slate-800 dark:text-slate-100">
+                Rp {(getFilteredSpjRecords().length > 0 ? getFilteredSpjRecords()[0].paguSubKegiatan : 75000000).toLocaleString('id-ID')}
+              </p>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                DPA TA 2026 UPTD BBKI
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800/80 dark:bg-slate-900/60 shadow-xs">
+              {(() => {
+                const totalNom = getFilteredSpjRecords().reduce((acc, r) => acc + r.nominalRp, 0);
+                const pagu = getFilteredSpjRecords().length > 0 ? getFilteredSpjRecords()[0].paguSubKegiatan : 75000000;
+                const sisa = pagu - totalNom;
+                return (
+                  <>
+                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
+                      <span className="font-semibold">Sisa Pagu Anggaran</span>
+                      <TrendingUp className={`h-4 w-4 ${sisa >= 0 ? 'text-emerald-500' : 'text-rose-500'}`} />
+                    </div>
+                    <p className={`text-lg font-black ${sisa >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      Rp {sisa.toLocaleString('id-ID')}
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      Sisa dana yang dapat direalisasikan
+                    </p>
+                  </>
+                );
+              })()}
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800/80 dark:bg-slate-900/60 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1">
+                <span className="font-semibold">SPJ Terverifikasi</span>
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              </div>
+              <p className="text-lg font-black text-slate-800 dark:text-slate-100">
+                {getFilteredSpjRecords().filter(r => r.statusSpj === 'Lengkap' || r.statusSpj === 'Disetujui PA').length} <span className="text-xs font-normal text-slate-400">/ {getFilteredSpjRecords().length} Berkas</span>
+              </p>
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">
+                Siap Diajukan ke Keuangan Dinas
+              </p>
+            </div>
+          </div>
+
+          {/* Filter and Search Controls */}
+          <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800/80 dark:bg-slate-900/60 shadow-xs space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Search */}
+              <div>
+                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Cari SPJ / Uraian</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="No. SPJ, uraian, penerima..."
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-8 pr-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={searchSpjText}
+                    onChange={(e) => setSearchSpjText(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Filter Sub Kegiatan */}
+              <div>
+                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Sub Kegiatan</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  value={filterSpjSubKegiatan}
+                  onChange={(e) => setFilterSpjSubKegiatan(e.target.value)}
+                >
+                  <option value="Semua">-- Semua Sub Kegiatan --</option>
+                  {Array.from(new Set(spjSubKegiatanRecords.map(r => r.namaSubKegiatan))) .map((name: string) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Filter Bulan */}
+              <div>
+                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Bulan Pelaporan</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  value={filterSpjBulan}
+                  onChange={(e) => setFilterSpjBulan(e.target.value)}
+                >
+                  <option value="Semua">-- Semua Bulan --</option>
+                  {(Array.from(new Set(spjSubKegiatanRecords.map(r => r.bulan))) as string[]).sort().reverse().map((b: string) => (
+                    <option key={b} value={b}>{getIndonesianMonthName(b)}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Filter Status */}
+              <div>
+                <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Status Verifikasi</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  value={filterSpjStatus}
+                  onChange={(e) => setFilterSpjStatus(e.target.value)}
+                >
+                  <option value="Semua">-- Semua Status --</option>
+                  <option value="Lengkap">Lengkap</option>
+                  <option value="Verifikasi PPTK">Verifikasi PPTK</option>
+                  <option value="Disetujui PA">Disetujui PA</option>
+                  <option value="Belum Lengkap">Belum Lengkap</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* SPJ Records Table */}
+          <div className="rounded-2xl border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900/60 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:bg-slate-950/80 border-b border-slate-100 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3.5 text-center">No</th>
+                    <th className="px-4 py-3.5">No. SPJ &amp; Tanggal</th>
+                    <th className="px-4 py-3.5">Kode &amp; Rekening Belanja</th>
+                    <th className="px-4 py-3.5">Uraian &amp; Penerima</th>
+                    <th className="px-4 py-3.5 text-right">Nominal (Rp)</th>
+                    <th className="px-4 py-3.5">PPTK / Bendahara</th>
+                    <th className="px-4 py-3.5 text-center">Status SPJ</th>
+                    <th className="px-4 py-3.5 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {getFilteredSpjRecords().length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                        <FileText className="h-8 w-8 mx-auto mb-2 text-slate-300 dark:text-slate-700" />
+                        <p className="font-semibold text-slate-600 dark:text-slate-400">Belum ada record Laporan SPJ</p>
+                        <p className="text-[11px] text-slate-400">Klik "Tambah SPJ Baru" untuk mulai mencatat SPJ Sub Kegiatan UPTD</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    getFilteredSpjRecords().map((rec, index) => (
+                      <tr key={rec.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="px-4 py-3.5 text-center font-bold text-slate-400">{index + 1}</td>
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-200 block text-xs">
+                            {rec.nomorSpj}
+                          </span>
+                          <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                            {getIndonesianDayName(rec.tanggalSpj)}, {rec.tanggalSpj}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className="font-mono text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-100 dark:border-indigo-900/50 inline-block mb-0.5">
+                            {rec.kodeRekening}
+                          </span>
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 line-clamp-1">
+                            {rec.namaRekening}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="text-xs text-slate-800 dark:text-slate-200 font-medium line-clamp-2">
+                            {rec.uraianBelanja}
+                          </p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            Penerima: <strong className="text-slate-600 dark:text-slate-300">{rec.penerimaName}</strong>
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-black text-slate-800 dark:text-slate-100">
+                          Rp {rec.nominalRp.toLocaleString('id-ID')}
+                        </td>
+                        <td className="px-4 py-3.5 text-[11px] text-slate-600 dark:text-slate-400">
+                          <p className="truncate"><strong className="text-slate-700 dark:text-slate-300">PPTK:</strong> {rec.pptkName}</p>
+                          <p className="truncate text-[10px] text-slate-400"><strong>Bendahara:</strong> {rec.bendaharaName}</p>
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                              rec.statusSpj === 'Disetujui PA'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                                : rec.statusSpj === 'Lengkap'
+                                ? 'bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300'
+                                : rec.statusSpj === 'Verifikasi PPTK'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300'
+                            }`}
+                          >
+                            {rec.statusSpj === 'Disetujui PA' || rec.statusSpj === 'Lengkap' ? (
+                              <CheckCircle2 className="h-3 w-3" />
+                            ) : rec.statusSpj === 'Verifikasi PPTK' ? (
+                              <Clock className="h-3 w-3" />
+                            ) : (
+                              <AlertCircle className="h-3 w-3" />
+                            )}
+                            {rec.statusSpj}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              title="Cetak SPJ per Item"
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                              onClick={() => handlePrintSpjDocument(rec)}
+                            >
+                              <Printer className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Edit Record SPJ"
+                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-amber-600 dark:hover:bg-slate-800 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                              onClick={() => handleOpenSpjModal(rec)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Hapus Record SPJ"
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                              onClick={() => {
+                                if (confirm(`Apakah Anda yakin ingin menghapus record SPJ Nomor ${rec.nomorSpj}?`)) {
+                                  deleteSpjSubKegiatanRecord(rec.id);
+                                }
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      {/* MODAL: Tambah/Edit SPJ Sub Kegiatan */}
+      {showSpjModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 my-8 animate-fade-in">
+            <div className="mb-4 flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">
+                  {editingSpj ? 'Ubah Record SPJ Sub Kegiatan' : 'Input SPJ Sub Kegiatan Baru'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                onClick={() => setShowSpjModal(false)}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSpjSubmit} className="space-y-4 text-xs">
+              {/* Row 1: Kode & Nama Sub Kegiatan */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Kode Sub Kegiatan</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+                    value={spjKodeSubKegiatan}
+                    onChange={(e) => setSpjKodeSubKegiatan(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Nama Sub Kegiatan</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjNamaSubKegiatan}
+                    onChange={(e) => setSpjNamaSubKegiatan(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Row 2: Kode & Nama Rekening */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Kode Rekening Belanja</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="5.1.02..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+                    value={spjKodeRekening}
+                    onChange={(e) => setSpjKodeRekening(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Nama Rekening Belanja</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Belanja Bahan Pakan / Alat Tulis..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjNamaRekening}
+                    onChange={(e) => setSpjNamaRekening(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Nomor SPJ & Tanggal & Bulan */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Nomor SPJ</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold"
+                    value={spjNomorSpj}
+                    onChange={(e) => setSpjNomorSpj(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Tanggal SPJ</label>
+                  <input
+                    type="date"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjTanggalSpj}
+                    onChange={(e) => setSpjTanggalSpj(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Bulan Pelaporan (YYYY-MM)</label>
+                  <input
+                    type="month"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjBulan}
+                    onChange={(e) => setSpjBulan(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: Uraian Belanja & Nominal */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Uraian Belanja / Transaksi</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Pembelian Pakan Pelet Terapung 500 kg..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjUraianBelanja}
+                    onChange={(e) => setSpjUraianBelanja(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Nominal Realisasi (Rp)</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                    value={spjNominalRp}
+                    onChange={(e) => setSpjNominalRp(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+
+              {/* Row 5: PPTK & Bendahara & Penerima */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">PPTK Sub Kegiatan</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjPptkName}
+                    onChange={(e) => setSpjPptkName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Bendahara Pengeluaran Pembantu</label>
+                  <input
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjBendaharaName}
+                    onChange={(e) => setSpjBendaharaName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Penerima / Penyedia / Toko</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama Toko / Perusahaan / Pihak Ke-3"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    value={spjPenerimaName}
+                    onChange={(e) => setSpjPenerimaName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Row 6: Status & Pagu */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Status SPJ</label>
+                  <select
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold"
+                    value={spjStatusSpj}
+                    onChange={(e) => setSpjStatusSpj(e.target.value as any)}
+                  >
+                    <option value="Verifikasi PPTK">Verifikasi PPTK</option>
+                    <option value="Lengkap">Lengkap</option>
+                    <option value="Belum Lengkap">Belum Lengkap</option>
+                    <option value="Disetujui PA">Disetujui PA</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Pagu Sub Kegiatan (Rp)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-600"
+                    value={spjPaguSubKegiatan}
+                    onChange={(e) => setSpjPaguSubKegiatan(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+
+              {/* Row 7: Catatan */}
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-1">Catatan / Keterangan SPJ (Opsional)</label>
+                <textarea
+                  rows={2}
+                  placeholder="Catatan kwitansi, nota kelengkapan, dll..."
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  value={spjCatatan}
+                  onChange={(e) => setSpjCatatan(e.target.value)}
+                />
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  className="rounded-lg border border-slate-200 px-4 py-2 font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 cursor-pointer"
+                  onClick={() => setShowSpjModal(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-indigo-600 px-5 py-2 font-bold text-white shadow-md hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 cursor-pointer"
+                >
+                  {editingSpj ? 'Simpan Perubahan SPJ' : 'Simpan SPJ Baru'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+          </>
+        )
       )}
 
       {/* MODAL: Tambah/Edit Siklus Budidaya */}
@@ -5512,6 +6674,118 @@ export const ManajemenInternalView: React.FC = () => {
                   />
                 </div>
 
+                {/* Section: Teknisi Input & Otorisasi Verifikasi */}
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-3 mt-3 space-y-3">
+                  <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 block">
+                    Teknisi Input &amp; Hierarki Verifikasi / Persetujuan
+                  </span>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 mb-1">Nama Teknisi Input *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nama Teknisi Operasional..."
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      value={btTechnicianName}
+                      onChange={(e) => setBtTechnicianName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Verifikasi Ketua Pokja</label>
+                      <select
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btPokjaStatus}
+                        onChange={(e) => {
+                          const status = e.target.value as 'Pending' | 'Terverifikasi' | 'Ditolak';
+                          setBtPokjaStatus(status);
+                          if (status === 'Terverifikasi' && !btVerifiedByPokja) {
+                            setBtVerifiedByPokja('Irwan Saputra (Ketua Tim Pokja)');
+                          }
+                        }}
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Terverifikasi">Terverifikasi</option>
+                        <option value="Ditolak">Ditolak</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Nama Ketua Pokja</label>
+                      <input
+                        type="text"
+                        placeholder="Irwan Saputra (Ketua Tim Pokja)"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btVerifiedByPokja}
+                        onChange={(e) => setBtVerifiedByPokja(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Mengetahui Kasubbag TU</label>
+                      <select
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btKasubbagStatus}
+                        onChange={(e) => {
+                          const status = e.target.value as 'Pending' | 'Diketahui' | 'Ditolak';
+                          setBtKasubbagStatus(status);
+                          if (status === 'Diketahui' && !btAcknowledgedByKasubbag) {
+                            setBtAcknowledgedByKasubbag('H. Marzuki, S.Pi (Kasubbag TU)');
+                          }
+                        }}
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Diketahui">Diketahui</option>
+                        <option value="Ditolak">Ditolak</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Nama Kasubbag TU</label>
+                      <input
+                        type="text"
+                        placeholder="H. Marzuki, S.Pi (Kasubbag TU)"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btAcknowledgedByKasubbag}
+                        onChange={(e) => setBtAcknowledgedByKasubbag(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Disetujui Kepala UPTD</label>
+                      <select
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btKepalaStatus}
+                        onChange={(e) => {
+                          const status = e.target.value as 'Pending' | 'Disetujui' | 'Ditolak';
+                          setBtKepalaStatus(status);
+                          if (status === 'Disetujui' && !btApprovedByKepalaUPTD) {
+                            setBtApprovedByKepalaUPTD('Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)');
+                          }
+                        }}
+                      >
+                        <option value="Pending">Pending</option>
+                        <option value="Disetujui">Disetujui</option>
+                        <option value="Ditolak">Ditolak</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 mb-1">Nama Kepala UPTD</label>
+                      <input
+                        type="text"
+                        placeholder="Dr. Ir. H. Ahmad, M.Si (Kepala UPTD)"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        value={btApprovedByKepalaUPTD}
+                        onChange={(e) => setBtApprovedByKepalaUPTD(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div className="p-3.5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-[10px] text-slate-400 font-bold">Kalkulasi Total Biaya:</span>
                   <span className="font-mono text-sm font-black text-slate-800 dark:text-slate-100">
@@ -5615,11 +6889,10 @@ export const ManajemenInternalView: React.FC = () => {
                       <head><title>Laporan Rugi Laba Budidaya</title></head>
                       <body style="font-family: Arial, sans-serif; padding: 30px; font-size: 11px;">
                         <div style="text-align: center; border-bottom: 3px double black; padding-bottom: 10px; margin-bottom: 20px;">
-                          <h2 style="margin: 0; text-transform: uppercase; font-size: 15px;">Pemerintah Provinsi Kalimantan Selatan</h2>
-                          <h2 style="margin: 2px 0; text-transform: uppercase; font-size: 14px;">Dinas Kelautan dan Perikanan</h2>
-                          <h3 style="margin: 2px 0; text-transform: uppercase; font-size: 13px; font-weight: bold;">UPTD. Pelabuhan Perikanan Dan Budidaya Air Payau Kotabaru</h3>
-                          <h3 style="margin: 2px 0; text-transform: uppercase; font-size: 12px; font-weight: bold;">Balai Budidaya Air Payau Dan Laut (BBKI)</h3>
-                          <p style="margin: 2px 0; font-size: 9px; color: #475569;">Alamat: Jl. Raya Stagen Km. 7.5, Kotabaru, Kalimantan Selatan</p>
+                          <h2 style="margin: 0; text-transform: uppercase; font-size: 15px;">Pemerintah Kabupaten Kotabaru</h2>
+                          <h2 style="margin: 2px 0; text-transform: uppercase; font-size: 14px;">Dinas Perikanan</h2>
+                          <h3 style="margin: 2px 0; text-transform: uppercase; font-size: 13px; font-weight: bold;">UPTD. Balai Benih Kesehatan Ikan</h3>
+                          <p style="margin: 2px 0; font-size: 10px; color: #475569;">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
                         </div>
                         <h4 style="text-align: center; text-transform: uppercase; margin-bottom: 15px; font-size: 12px; font-weight: bold;">Laporan Akumulasi Rugi Laba Operasional Budidaya</h4>
                         <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
@@ -5702,11 +6975,10 @@ export const ManajemenInternalView: React.FC = () => {
                 
                 {/* Kop Surat Pemerintah */}
                 <div className="text-center border-b-4 border-double border-slate-900 pb-4 mb-6">
-                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight">Pemerintah Provinsi Kalimantan Selatan</h2>
-                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight mt-0.5">Dinas Kelautan dan Perikanan</h2>
-                  <h3 className="text-[11px] font-black uppercase mt-1">UPTD. Pelabuhan Perikanan Dan Budidaya Air Payau Kotabaru</h3>
-                  <h3 className="text-[11px] font-black uppercase mt-0.5 text-emerald-700">Balai Budidaya Air Payau Dan Laut (BBKI)</h3>
-                  <p className="text-[9px] text-slate-500 mt-1.5 font-medium italic">Alamat: Jl. Raya Stagen Km. 7.5, Kotabaru, Kalimantan Selatan 72151</p>
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight">Pemerintah Kabupaten Kotabaru</h2>
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight mt-0.5">Dinas Perikanan</h2>
+                  <h3 className="text-[12px] font-black uppercase mt-1 text-emerald-700">UPTD. Balai Benih Kesehatan Ikan</h3>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-medium italic">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
                 </div>
 
                 {/* Document Title */}
