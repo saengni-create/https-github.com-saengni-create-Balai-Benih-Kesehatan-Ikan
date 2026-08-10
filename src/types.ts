@@ -366,6 +366,24 @@ export interface SpjSubKegiatanRecord {
   createdAt: string;
 }
 
+export type SopCategory = 'Pembenihan' | 'Pembesaran' | 'Pembuatan Pakan Mandiri';
+
+export interface SopRecord {
+  id: string;
+  category: SopCategory; // 'Pembenihan' | 'Pembesaran' | 'Pembuatan Pakan Mandiri'
+  title: string; // Judul SOP (misal "SOP Seleksi Induk & Pemijahan Ikan Nila Merah")
+  commodityOrType?: string; // Komoditas / Jenis Spesifik
+  targetStage?: string; // Lokasi / Unit Kerja
+  standardProcedure: string; // Langkah-langkah Prosedur Operasional Standar
+  parameterStandards?: string; // Standar Kriteria / Parameter
+  safetyNotes?: string; // Catatan K3 & Sanitasi Lingkungan
+  revisedDate: string; // Tanggal Berlaku / Efektif SOP
+  preparedBy: string; // Penanggung Jawab / Teknisi Penyusun
+  approvedBy?: string; // Pejabat Yang Menyetujui
+  attachmentUrl?: string;
+  createdAt: string;
+}
+
 
 
 

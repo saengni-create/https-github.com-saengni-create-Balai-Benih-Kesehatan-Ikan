@@ -28,6 +28,8 @@ import {
   PakanAlamiRecord,
   PakanBuatanRecord,
   SpjSubKegiatanRecord,
+  SopRecord,
+  SopCategory,
 } from '../types';
 
 const logoSaijaan = '/src/assets/images/logo_saijaan_1783736241120.jpg';
@@ -173,6 +175,12 @@ interface AppContextType {
   addSpjSubKegiatanRecord: (record: Omit<SpjSubKegiatanRecord, 'id' | 'createdAt'>) => void;
   updateSpjSubKegiatanRecord: (record: SpjSubKegiatanRecord) => void;
   deleteSpjSubKegiatanRecord: (id: string) => void;
+
+  // Catatan SOP (Pembenihan, Pembesaran, Pembuatan Pakan Mandiri)
+  sopRecords: SopRecord[];
+  addSopRecord: (record: Omit<SopRecord, 'id' | 'createdAt'>) => void;
+  updateSopRecord: (record: SopRecord) => void;
+  deleteSopRecord: (id: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -1224,6 +1232,93 @@ const DEFAULT_SPJ_SUB_KEGIATAN: SpjSubKegiatanRecord[] = [
   }
 ];
 
+const DEFAULT_SOP_RECORDS: SopRecord[] = [
+  {
+    id: 'sop-1',
+    category: 'Pembenihan',
+    title: 'SOP Seleksi Induk & Pemijahan Ikan Nila Merah',
+    commodityOrType: 'Ikan Nila Merah',
+    targetStage: 'Unit Pembenihan Tawar (Hatchery)',
+    standardProcedure: '1. Seleksi induk jantan & betina matang gonad (bobot min 300g, perut buncit & urogenital merah).\n2. Persiapan kolam pemijahan dengan pengeringan & pengapuran 50g/m².\n3. Tebar induk rasio 1 jantan : 3 betina.\n4. Pengumpulan larva usia 10-14 hari menggunakan serokan halus ke hapa pendederan.',
+    parameterStandards: 'pH: 7.0 - 8.2, DO > 4.5 mg/L, Suhu: 28 - 30°C, Kedalaman air: 60 - 80 cm',
+    safetyNotes: 'Gunakan APD boots karet dan sarung tangan saat menangani induk & bahan desinfektan kolam.',
+    revisedDate: '2026-01-15',
+    preparedBy: 'Bambang Haryanto, S.St (Teknisi Pembenihan)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'sop-2',
+    category: 'Pembenihan',
+    title: 'SOP Pengelolaan Nauplii & Pemeliharaan Larva Udang Vaname',
+    commodityOrType: 'Udang Vaname',
+    targetStage: 'Hatchery Payau & Laut',
+    standardProcedure: '1. Desinfeksi bak benur dengan kaporit 10 ppm & bilas netralisasi thiosulfat.\n2. Tebar nauplii stadium N6 kepadatan 100-150 ekor/liter.\n3. Pemberian pakan alami Skeletonema costatum mulai stadium Zoea 1 (50.000-100.000 sel/ml).\n4. Penambahan Artemia nauplii mulai Mysis 3 hingga Post Larva (PL10).',
+    parameterStandards: 'Salinitas: 30 - 32 ppt, Suhu: 29 - 31°C, pH: 7.8 - 8.4, DO > 5.0 mg/L',
+    safetyNotes: 'Sterilisasi semua peralatan dengan alkohol 70% sebelum kontak dengan bak pemeliharaan larva.',
+    revisedDate: '2026-02-01',
+    preparedBy: 'Syamsul Bahri, A.Md (Teknisi Payau)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'sop-3',
+    category: 'Pembesaran',
+    title: 'SOP Persiapan Kolam & Aklimatisasi Pembesaran Udang Vaname',
+    commodityOrType: 'Udang Vaname',
+    targetStage: 'Petak Tambak Pembesaran',
+    standardProcedure: '1. Pengeringan tanah dasar tambak & pembasmian hama dengan saponin 15-20 ppm.\n2. Pengisian air laut steril & aplikasi kincir aerasi minimal 2 hari sebelum tebar benur.\n3. Aklimatisasi suhu & salinitas kantong benur selama 30-45 menit di permukaan air tambak.\n4. Pelepasan benur secara perlahan pada pagi hari pukul 06.00 - 08.00 WITA.',
+    parameterStandards: 'Salinitas: 15 - 25 ppt, pH Pagi: 7.5 - 8.0, Transparansi Secchi: 30 - 40 cm, Alkalinitas > 120 ppm',
+    safetyNotes: 'Pastikan kincir air dan sistem kelistrikan grounded dengan aman dari resiko korsleting.',
+    revisedDate: '2026-03-10',
+    preparedBy: 'Muhammad Erwin (Teknisi Pembesaran)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'sop-4',
+    category: 'Pembesaran',
+    title: 'SOP Manajemen Pakan & Kualitas Air Pembesaran Ikan Patin & Nila',
+    commodityOrType: 'Ikan Patin & Nila',
+    targetStage: 'Kolam Beton & Terpal Pembesaran',
+    standardProcedure: '1. Penentuan Feeding Rate (FR) 3-5% dari biomasa total berdasarkan sampling 10 hari sekali.\n2. Pemberian pakan harian 3 kali sehari (pagi 08.00, siang 13.00, sore 17.00 WITA).\n3. Pengamatan respon pakan (sisa pakan di anco/permukaan kolam).\n4. Penyiponan lumpur sisa pakan & penggantian air 10-20% setiap minggu.',
+    parameterStandards: 'Kadar Protein Pakan: 28-32%, DO > 4.0 mg/L, Amonia < 0.01 mg/L',
+    safetyNotes: 'Hindari overfeeding untuk mencegah pembentukan amonia berlebih & hipoksia malam hari.',
+    revisedDate: '2026-04-05',
+    preparedBy: 'Radiatul Adawiah (Staf Teknis)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'sop-5',
+    category: 'Pembuatan Pakan Mandiri',
+    title: 'SOP Formulasi & Penimbangan Bahan Baku Pakan Mandiri',
+    commodityOrType: 'Pakan Pelet Apung / Tenggelam',
+    targetStage: 'Unit Mesin Pakan Mandiri BBKI',
+    standardProcedure: '1. Pengujian kadar air & kuantitas bahan baku (tepung ikan 35%, tepung kedelai 25%, dedak halus 20%, tepung tapioka 15%, premix vitamin 5%).\n2. Penimbangan presisi tiap bahan baku menggunakan timbangan digital kalibrasi.\n3. Penepungan halus bahan kasar menggunakan hammer mill ukuran mesh 60.\n4. Pencampuran kering (dry mixing) selama 15 menit hingga homogen.',
+    parameterStandards: 'Target Kadar Protein Kadar: 30-32%, Kadar Air Bahan < 12%, Ukuran Partikel < 0.5 mm',
+    safetyNotes: 'Wajib menggunakan masker respirator N95 & kacamata goggle pencegah debu tepung.',
+    revisedDate: '2026-05-12',
+    preparedBy: 'Muhammad Rafsan Jani (Teknisi Pakan)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'sop-6',
+    category: 'Pembuatan Pakan Mandiri',
+    title: 'SOP Pencetakan Extrusion Pelet & Pengeringan Pakan',
+    commodityOrType: 'Pelet Apung Ikan Air Tawar',
+    targetStage: 'Mesin Extruder & Oven Pengering Pakan',
+    standardProcedure: '1. Penambahan air hangat 25-30% & binder tapioka cair pada adonan pakan.\n2. Pengadukan basah (wet mixing) hingga adonan kalis & siap cetak.\n3. Pengoperasian mesin extruder pada suhu barrel 110-120°C untuk pemekaran (expansion) pelet apung.\n4. Pengeringan pakan di oven rotary/oven sinar matahari hingga kadar air < 10%.\n5. Pengemasan dalam karung kedap udara 20 kg dan pelabelan kode produksi.',
+    parameterStandards: 'Daya Apung Pelet > 95% selama min 2 jam, Water Stability > 3 jam, Moisture < 10%',
+    safetyNotes: 'Gunakan sarung tangan tahan panas saat mengoperasikan barrel extruder & oven.',
+    revisedDate: '2026-06-01',
+    preparedBy: 'Muhammad Rafsan Jani (Teknisi Pakan)',
+    approvedBy: 'Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)',
+    createdAt: new Date().toISOString()
+  }
+];
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Current logged in user (Default to Kepala UPTD for full testing capabilities, but role can be switched)
   const [currentUser, setCurrentUser] = useState<User>(() => {
@@ -1368,6 +1463,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved ? JSON.parse(saved) : DEFAULT_SPJ_SUB_KEGIATAN;
   });
 
+  const [sopRecords, setSopRecords] = useState<SopRecord[]>(() => {
+    const saved = localStorage.getItem('uptd_sop_records');
+    return saved ? JSON.parse(saved) : DEFAULT_SOP_RECORDS;
+  });
+
   const [employees, setEmployees] = useState<Employee[]>(() => {
     const saved = localStorage.getItem('uptd_employees');
     const baseList = saved ? JSON.parse(saved) : [];
@@ -1496,6 +1596,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('uptd_spj_sub_kegiatan', JSON.stringify(spjSubKegiatanRecords));
   }, [spjSubKegiatanRecords]);
+
+  useEffect(() => {
+    localStorage.setItem('uptd_sop_records', JSON.stringify(sopRecords));
+  }, [sopRecords]);
 
   useEffect(() => {
     localStorage.setItem('uptd_employees', JSON.stringify(employees));
@@ -2145,6 +2249,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // -- Catatan SOP (Pembenihan, Pembesaran, Pembuatan Pakan Mandiri)
+  const addSopRecord = (recordData: Omit<SopRecord, 'id' | 'createdAt'>) => {
+    const newRecord: SopRecord = {
+      ...recordData,
+      id: `sop-${Date.now()}`,
+      createdAt: new Date().toISOString()
+    };
+    setSopRecords(prev => [newRecord, ...prev]);
+    addNotification(`Catatan SOP (${newRecord.title}) berhasil ditambahkan.`);
+  };
+
+  const updateSopRecord = (updatedRecord: SopRecord) => {
+    setSopRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    addNotification(`Catatan SOP (${updatedRecord.title}) berhasil diperbarui.`);
+  };
+
+  const deleteSopRecord = (id: string) => {
+    const rec = sopRecords.find(r => r.id === id);
+    if (rec) {
+      setSopRecords(prev => prev.filter(r => r.id !== id));
+      addNotification(`Catatan SOP (${rec.title}) berhasil dihapus.`);
+    }
+  };
+
   // -- Production Records
   const addProductionRecord = (prodData: Omit<ProductionRecord, 'id'>) => {
     const newProd: ProductionRecord = {
@@ -2288,6 +2416,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addSpjSubKegiatanRecord,
         updateSpjSubKegiatanRecord,
         deleteSpjSubKegiatanRecord,
+        sopRecords,
+        addSopRecord,
+        updateSopRecord,
+        deleteSopRecord,
       }}
     >
       {children}

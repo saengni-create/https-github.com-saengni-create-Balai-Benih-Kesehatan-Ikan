@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { DailyWorkLog, ProductionRecord, Employee, UserRole, BudidayaCycle, BudidayaTransaction, BudidayaItemType, SecretariatDocType, SecretariatRecord, PakanAlamiRecord, PakanBuatanRecord, SpjSubKegiatanRecord } from '../types';
+import { DailyWorkLog, ProductionRecord, Employee, UserRole, BudidayaCycle, BudidayaTransaction, BudidayaItemType, SecretariatDocType, SecretariatRecord, PakanAlamiRecord, PakanBuatanRecord, SpjSubKegiatanRecord, SopRecord, SopCategory } from '../types';
 import {
   FolderLock,
   Plus,
@@ -51,7 +51,9 @@ import {
   PieChart,
   Search,
   Lock,
-  ShieldAlert
+  ShieldAlert,
+  ClipboardList,
+  BookOpen
 } from 'lucide-react';
 
 export const generateDefaultUsername = (name: string): string => {
@@ -125,7 +127,11 @@ export const ManajemenInternalView: React.FC = () => {
     spjSubKegiatanRecords,
     addSpjSubKegiatanRecord,
     updateSpjSubKegiatanRecord,
-    deleteSpjSubKegiatanRecord
+    deleteSpjSubKegiatanRecord,
+    sopRecords,
+    addSopRecord,
+    updateSopRecord,
+    deleteSopRecord
   } = useApp();
 
   const canAccessRestrictedReports = (user: { name?: string; role?: string } | null): boolean => {
@@ -205,7 +211,7 @@ export const ManajemenInternalView: React.FC = () => {
   const [reviewFeedback, setReviewFeedback] = useState('');
 
   // --- Budidaya Operasional local states
-  const [budidayaActiveSegment, setBudidayaActiveSegment] = useState<'data_utama' | 'siklus' | 'analisis' | 'akumulasi' | 'pakan_alami' | 'pakan_buatan'>('data_utama');
+  const [budidayaActiveSegment, setBudidayaActiveSegment] = useState<'data_utama' | 'siklus' | 'analisis' | 'akumulasi' | 'pakan_alami' | 'pakan_buatan' | 'catatan_sop'>('data_utama');
 
   // Cycle Form State
   const [showCycleModal, setShowCycleModal] = useState(false);
@@ -398,6 +404,563 @@ export const ManajemenInternalView: React.FC = () => {
       addPakanBuatanRecord(recordData);
     }
     setShowPakanBuatanModal(false);
+  };
+
+  // --- Catatan SOP (Pembenihan, Pembesaran, Pembuatan Pakan Mandiri) State and Handlers
+  const [showSopModal, setShowSopModal] = useState(false);
+  const [selectedSopForEdit, setSelectedSopForEdit] = useState<SopRecord | null>(null);
+  const [sopCategory, setSopCategory] = useState<SopCategory>('Pembenihan');
+  const [sopTitle, setSopTitle] = useState('');
+  const [sopCommodityOrType, setSopCommodityOrType] = useState('');
+  const [sopTargetStage, setSopTargetStage] = useState('');
+  const [sopStandardProcedure, setSopStandardProcedure] = useState('');
+  const [sopParameterStandards, setSopParameterStandards] = useState('');
+  const [sopSafetyNotes, setSopSafetyNotes] = useState('');
+  const [sopRevisedDate, setSopRevisedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [sopPreparedBy, setSopPreparedBy] = useState('');
+  const [sopApprovedBy, setSopApprovedBy] = useState('');
+
+  // SOP Filters
+  const [filterSopCategory, setFilterSopCategory] = useState<string>('Semua');
+  const [searchSopText, setSearchSopText] = useState<string>('');
+
+  const handleOpenSopModal = (record: SopRecord | null = null, defaultCat: SopCategory = 'Pembenihan') => {
+    if (record) {
+      setSelectedSopForEdit(record);
+      setSopCategory(record.category);
+      setSopTitle(record.title);
+      setSopCommodityOrType(record.commodityOrType || '');
+      setSopTargetStage(record.targetStage || '');
+      setSopStandardProcedure(record.standardProcedure);
+      setSopParameterStandards(record.parameterStandards || '');
+      setSopSafetyNotes(record.safetyNotes || '');
+      setSopRevisedDate(record.revisedDate || new Date().toISOString().slice(0, 10));
+      setSopPreparedBy(record.preparedBy || '');
+      setSopApprovedBy(record.approvedBy || '');
+    } else {
+      setSelectedSopForEdit(null);
+      setSopCategory(defaultCat);
+      setSopTitle('');
+      setSopCommodityOrType('');
+      setSopTargetStage('');
+      setSopStandardProcedure('');
+      setSopParameterStandards('');
+      setSopSafetyNotes('');
+      setSopRevisedDate(new Date().toISOString().slice(0, 10));
+      setSopPreparedBy(currentUser?.name || '');
+      setSopApprovedBy('Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)');
+    }
+    setShowSopModal(true);
+  };
+
+  const handleSubmitSop = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sopTitle.trim() || !sopStandardProcedure.trim()) {
+      alert('Judul SOP dan Prosedur Standar Wajib Diisi!');
+      return;
+    }
+
+    const recordData = {
+      category: sopCategory,
+      title: sopTitle.trim(),
+      commodityOrType: sopCommodityOrType.trim() || undefined,
+      targetStage: sopTargetStage.trim() || undefined,
+      standardProcedure: sopStandardProcedure.trim(),
+      parameterStandards: sopParameterStandards.trim() || undefined,
+      safetyNotes: sopSafetyNotes.trim() || undefined,
+      revisedDate: sopRevisedDate,
+      preparedBy: sopPreparedBy.trim() || currentUser.name,
+      approvedBy: sopApprovedBy.trim() || undefined,
+    };
+
+    if (selectedSopForEdit) {
+      updateSopRecord({
+        ...selectedSopForEdit,
+        ...recordData,
+      });
+    } else {
+      addSopRecord(recordData);
+    }
+    setShowSopModal(false);
+  };
+
+  // --- PRINT HANDLERS: Pakan Alami, Pakan Buatan, and SOP ---
+  const handlePrintPakanAlami = (recordsToPrint: PakanAlamiRecord[]) => {
+    if (!recordsToPrint || recordsToPrint.length === 0) {
+      alert('Tidak ada data catatan pakan alami untuk dicetak.');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Pop-up terblokir. Harap izinkan pop-up browser untuk mencetak dokumen.');
+      return;
+    }
+
+    const todayStr = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const rowsHtml = recordsToPrint.map((rec, idx) => `
+      <tr>
+        <td style="text-align: center; padding: 6px;">${idx + 1}</td>
+        <td style="padding: 6px; font-weight: bold;">${rec.tanggalPencatatan}</td>
+        <td style="padding: 6px; font-weight: bold; color: #047857;">${rec.jenisPakan}</td>
+        <td style="padding: 6px;">${rec.jadwalPemberian || '-'}</td>
+        <td style="padding: 6px; font-weight: bold; text-align: center;">${rec.takaranPerLiter || '-'}</td>
+        <td style="padding: 6px;">${rec.bahanUtama || '-'}</td>
+        <td style="padding: 6px;">${rec.kulturMasal || '-'}</td>
+        <td style="padding: 6px;">${rec.catatan || '-'}</td>
+      </tr>
+    `).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Cetak Catatan Pakan Alami - UPTD BBKI Kotabaru</title>
+        <style>
+          body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
+          .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 15px; }
+          .kop h2 { margin: 0; text-transform: uppercase; font-size: 14px; font-weight: bold; }
+          .kop h3 { margin: 2px 0; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+          .kop p { margin: 2px 0; font-size: 10px; color: #475569; }
+          .doc-title { text-align: center; font-weight: bold; text-transform: uppercase; font-size: 13px; margin: 15px 0 10px 0; }
+          .meta-info { margin-bottom: 12px; font-size: 10px; }
+          .main-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+          .main-table th { border: 1px solid #64748b; background-color: #f1f5f9; padding: 6px; font-weight: bold; text-align: center; }
+          .main-table td { border: 1px solid #cbd5e1; vertical-align: top; }
+          .sig-table { width: 100%; margin-top: 40px; border: none; font-size: 11px; }
+          .sig-table td { text-align: center; vertical-align: top; width: 50%; }
+          @media print {
+            @page { size: A4 landscape; margin: 12mm; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h2>Pemerintah Kabupaten Kotabaru</h2>
+          <h2>Dinas Perikanan</h2>
+          <h3>UPTD. Balai Benih Kesehatan Ikan</h3>
+          <p>Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+        </div>
+
+        <div class="doc-title">LAPORAN PENCATATAN KULTUR &amp; PEMBERIAN PAKAN ALAMI</div>
+        
+        <div class="meta-info">
+          <table style="width: 100%;">
+            <tr>
+              <td><strong>Unit Operasional:</strong> Hatchery &amp; Kultur Pakan Alami</td>
+              <td style="text-align: right;"><strong>Tanggal Cetak:</strong> ${todayStr}</td>
+            </tr>
+            <tr>
+              <td><strong>Jumlah Records:</strong> ${recordsToPrint.length} Dokumen Catatan</td>
+              <td style="text-align: right;"><strong>Pencetak:</strong> ${currentUser?.name || 'Administrator'}</td>
+            </tr>
+          </table>
+        </div>
+
+        <table class="main-table">
+          <thead>
+            <tr>
+              <th style="width: 4%;">No</th>
+              <th style="width: 10%;">Tanggal</th>
+              <th style="width: 14%;">Jenis Pakan Alami</th>
+              <th style="width: 12%;">Jadwal Pemberian</th>
+              <th style="width: 12%;">Takaran (/Liter)</th>
+              <th style="width: 18%;">Bahan Utama / Nutrisi</th>
+              <th style="width: 15%;">Wadah &amp; Kultur Masal</th>
+              <th style="width: 15%;">Catatan Tambahan</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <table class="sig-table">
+          <tr>
+            <td>
+              Mengetahui,<br/>
+              <strong>Kepala UPTD. BBKI Kotabaru</strong>
+              <br/><br/><br/><br/>
+              <u><strong>Susi Aengraini, S.Pi, M.Pi</strong></u>
+            </td>
+            <td>
+              Kotabaru, ${todayStr}<br/>
+              <strong>Petugas / Teknisi Pakan Alami</strong>
+              <br/><br/><br/><br/>
+              <u><strong>${currentUser?.name || 'Petugas UPTD'}</strong></u>
+            </td>
+          </tr>
+        </table>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  const handlePrintPakanBuatan = (recordsToPrint: PakanBuatanRecord[]) => {
+    if (!recordsToPrint || recordsToPrint.length === 0) {
+      alert('Tidak ada data catatan pakan buatan untuk dicetak.');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Pop-up terblokir. Harap izinkan pop-up browser untuk mencetak dokumen.');
+      return;
+    }
+
+    const todayStr = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const rowsHtml = recordsToPrint.map((rec, idx) => `
+      <tr>
+        <td style="text-align: center; padding: 6px;">${idx + 1}</td>
+        <td style="padding: 6px; font-weight: bold;">${rec.tanggalPencatatan}</td>
+        <td style="padding: 6px; font-weight: bold; color: #1e40af;">${rec.jenisPakan}</td>
+        <td style="padding: 6px;">${rec.jadwalPemberian || '-'}</td>
+        <td style="padding: 6px; font-weight: bold; text-align: center;">${rec.takaranDosis || '-'}</td>
+        <td style="padding: 6px;">${rec.bahanUtama || '-'}</td>
+        <td style="padding: 6px;">${rec.catatan || '-'}</td>
+      </tr>
+    `).join('');
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Cetak Catatan Pakan Buatan - UPTD BBKI Kotabaru</title>
+        <style>
+          body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
+          .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 15px; }
+          .kop h2 { margin: 0; text-transform: uppercase; font-size: 14px; font-weight: bold; }
+          .kop h3 { margin: 2px 0; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+          .kop p { margin: 2px 0; font-size: 10px; color: #475569; }
+          .doc-title { text-align: center; font-weight: bold; text-transform: uppercase; font-size: 13px; margin: 15px 0 10px 0; }
+          .meta-info { margin-bottom: 12px; font-size: 10px; }
+          .main-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+          .main-table th { border: 1px solid #64748b; background-color: #f1f5f9; padding: 6px; font-weight: bold; text-align: center; }
+          .main-table td { border: 1px solid #cbd5e1; vertical-align: top; }
+          .sig-table { width: 100%; margin-top: 40px; border: none; font-size: 11px; }
+          .sig-table td { text-align: center; vertical-align: top; width: 50%; }
+          @media print {
+            @page { size: A4 landscape; margin: 12mm; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="kop">
+          <h2>Pemerintah Kabupaten Kotabaru</h2>
+          <h2>Dinas Perikanan</h2>
+          <h3>UPTD. Balai Benih Kesehatan Ikan</h3>
+          <p>Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+        </div>
+
+        <div class="doc-title">LAPORAN PENCATATAN FORMULASI &amp; PEMBERIAN PAKAN BUATAN</div>
+        
+        <div class="meta-info">
+          <table style="width: 100%;">
+            <tr>
+              <td><strong>Unit Operasional:</strong> Pembuatan &amp; Aplikasi Pakan Buatan / Mandiri</td>
+              <td style="text-align: right;"><strong>Tanggal Cetak:</strong> ${todayStr}</td>
+            </tr>
+            <tr>
+              <td><strong>Jumlah Records:</strong> ${recordsToPrint.length} Dokumen Catatan</td>
+              <td style="text-align: right;"><strong>Pencetak:</strong> ${currentUser?.name || 'Administrator'}</td>
+            </tr>
+          </table>
+        </div>
+
+        <table class="main-table">
+          <thead>
+            <tr>
+              <th style="width: 4%;">No</th>
+              <th style="width: 11%;">Tanggal</th>
+              <th style="width: 18%;">Komoditas / Peruntukan Pakan</th>
+              <th style="width: 15%;">Jadwal Pemberian</th>
+              <th style="width: 14%;">Takaran / Dosis (kg/hari)</th>
+              <th style="width: 20%;">Bahan Baku / Komposisi Formulasi</th>
+              <th style="width: 18%;">Catatan &amp; Parameter Mutu</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <table class="sig-table">
+          <tr>
+            <td>
+              Mengetahui,<br/>
+              <strong>Kepala UPTD. BBKI Kotabaru</strong>
+              <br/><br/><br/><br/>
+              <u><strong>Susi Aengraini, S.Pi, M.Pi</strong></u>
+            </td>
+            <td>
+              Kotabaru, ${todayStr}<br/>
+              <strong>Petugas / Pembuat Pakan</strong>
+              <br/><br/><br/><br/>
+              <u><strong>${currentUser?.name || 'Petugas UPTD'}</strong></u>
+            </td>
+          </tr>
+        </table>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  const handlePrintSop = (singleRecord?: SopRecord, categoryFilter: string = 'Semua') => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Pop-up terblokir. Harap izinkan pop-up browser untuk mencetak dokumen.');
+      return;
+    }
+
+    const todayStr = new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    if (singleRecord) {
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Dokumen SOP - ${singleRecord.title}</title>
+          <style>
+            body { font-family: Arial, sans-serif; font-size: 11px; margin: 25px; color: #0f172a; line-height: 1.5; }
+            .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 15px; }
+            .kop h2 { margin: 0; text-transform: uppercase; font-size: 14px; font-weight: bold; }
+            .kop h3 { margin: 2px 0; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+            .kop p { margin: 2px 0; font-size: 10px; color: #475569; }
+            
+            .sop-header-box { border: 2px solid #0f172a; margin-bottom: 20px; }
+            .sop-header-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+            .sop-header-table td { border: 1px solid #0f172a; padding: 6px 10px; vertical-align: top; }
+            
+            .section-title { font-weight: bold; text-transform: uppercase; font-size: 12px; background-color: #f1f5f9; padding: 6px 10px; border: 1px solid #0f172a; margin-top: 15px; margin-bottom: 8px; }
+            .procedure-content { border: 1px solid #cbd5e1; padding: 12px; background-color: #f8fafc; font-family: 'Courier New', Courier, monospace; font-size: 11px; white-space: pre-line; line-height: 1.6; }
+            .param-box { border: 1px solid #10b981; background-color: #ecfdf5; padding: 10px; font-weight: bold; color: #065f46; margin-bottom: 10px; }
+            .safety-box { border: 1px solid #f59e0b; background-color: #fffbeb; padding: 10px; color: #92400e; font-style: italic; margin-bottom: 10px; }
+            
+            .sig-table { width: 100%; margin-top: 40px; border: none; font-size: 11px; }
+            .sig-table td { text-align: center; vertical-align: top; width: 50%; }
+            @media print {
+              @page { size: A4 portrait; margin: 15mm; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="kop">
+            <h2>Pemerintah Kabupaten Kotabaru</h2>
+            <h2>Dinas Perikanan</h2>
+            <h3>UPTD. Balai Benih Kesehatan Ikan</h3>
+            <p>Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+          </div>
+
+          <div class="sop-header-box">
+            <table class="sop-header-table">
+              <tr>
+                <td style="width: 25%; font-weight: bold; background-color: #f8fafc;">STANDAR OPERASIONAL PROSEDUR</td>
+                <td style="width: 50%; font-weight: bold; font-size: 13px; text-align: center; text-transform: uppercase;">${singleRecord.title}</td>
+                <td style="width: 25%;">
+                  <strong>Nomor Dok:</strong> SOP/UPTD-BBKI/2026<br/>
+                  <strong>Tanggal Efektif:</strong> ${singleRecord.revisedDate || todayStr}
+                </td>
+              </tr>
+              <tr>
+                <td style="font-weight: bold; background-color: #f8fafc;">KATEGORI &amp; LOKASI</td>
+                <td>
+                  <strong>Kategori:</strong> ${singleRecord.category}<br/>
+                  <strong>Unit / Lokasi:</strong> ${singleRecord.targetStage || '-'}
+                </td>
+                <td>
+                  <strong>Komoditas:</strong> ${singleRecord.commodityOrType || '-'}
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="section-title">I. PROSEDUR OPERASIONAL STANDAR (URUTAN KERJA)</div>
+          <div class="procedure-content">
+${singleRecord.standardProcedure}
+          </div>
+
+          ${singleRecord.parameterStandards ? `
+            <div class="section-title">II. STANDAR KRITERIA &amp; PARAMETER KUNCI</div>
+            <div class="param-box">
+              ${singleRecord.parameterStandards}
+            </div>
+          ` : ''}
+
+          ${singleRecord.safetyNotes ? `
+            <div class="section-title">III. CATATAN KESELAMATAN &amp; KESEHATAN KERJA (K3) / SANITASI</div>
+            <div class="safety-box">
+              ⚠️ ${singleRecord.safetyNotes}
+            </div>
+          ` : ''}
+
+          <table class="sig-table">
+            <tr>
+              <td>
+                Disusun Oleh,<br/>
+                <strong>Penyusun / Teknisi Operational</strong>
+                <br/><br/><br/><br/>
+                <u><strong>${singleRecord.preparedBy || currentUser?.name || 'Teknisi UPTD'}</strong></u>
+              </td>
+              <td>
+                Kotabaru, ${singleRecord.revisedDate || todayStr}<br/>
+                Disetujui Oleh,<br/>
+                <strong>Kepala UPTD. BBKI Kotabaru</strong>
+                <br/><br/><br/><br/>
+                <u><strong>${singleRecord.approvedBy || 'Susi Aengraini, S.Pi, M.Pi'}</strong></u>
+              </td>
+            </tr>
+          </table>
+
+          <script>
+            window.onload = function() {
+              window.print();
+            };
+          </script>
+        </body>
+        </html>
+      `);
+    } else {
+      const filteredSops = sopRecords.filter(rec => {
+        if (categoryFilter === 'Semua') return true;
+        return rec.category === categoryFilter;
+      });
+
+      if (filteredSops.length === 0) {
+        alert('Tidak ada dokumen SOP untuk dicetak.');
+        printWindow.close();
+        return;
+      }
+
+      const rowsHtml = filteredSops.map((rec, idx) => `
+        <tr>
+          <td style="text-align: center; padding: 6px;">${idx + 1}</td>
+          <td style="padding: 6px; font-weight: bold; color: #047857;">${rec.category}</td>
+          <td style="padding: 6px; font-weight: bold;">${rec.title}</td>
+          <td style="padding: 6px;">${rec.commodityOrType || '-'} / ${rec.targetStage || '-'}</td>
+          <td style="padding: 6px; white-space: pre-line;">${rec.standardProcedure.length > 200 ? rec.standardProcedure.substring(0, 200) + '...' : rec.standardProcedure}</td>
+          <td style="padding: 6px;">${rec.parameterStandards || '-'}</td>
+          <td style="padding: 6px; text-align: center;">${rec.revisedDate}</td>
+        </tr>
+      `).join('');
+
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Katalog SOP Budidaya &amp; Pakan - UPTD BBKI Kotabaru</title>
+          <style>
+            body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
+            .kop { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 15px; }
+            .kop h2 { margin: 0; text-transform: uppercase; font-size: 14px; font-weight: bold; }
+            .kop h3 { margin: 2px 0; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+            .kop p { margin: 2px 0; font-size: 10px; color: #475569; }
+            .doc-title { text-align: center; font-weight: bold; text-transform: uppercase; font-size: 13px; margin: 15px 0 10px 0; }
+            .meta-info { margin-bottom: 12px; font-size: 10px; }
+            .main-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10px; }
+            .main-table th { border: 1px solid #64748b; background-color: #f1f5f9; padding: 6px; font-weight: bold; text-align: center; }
+            .main-table td { border: 1px solid #cbd5e1; vertical-align: top; }
+            .sig-table { width: 100%; margin-top: 40px; border: none; font-size: 11px; }
+            .sig-table td { text-align: center; vertical-align: top; width: 50%; }
+            @media print {
+              @page { size: A4 landscape; margin: 12mm; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="kop">
+            <h2>Pemerintah Kabupaten Kotabaru</h2>
+            <h2>Dinas Perikanan</h2>
+            <h3>UPTD. Balai Benih Kesehatan Ikan</h3>
+            <p>Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+          </div>
+
+          <div class="doc-title">KATALOG STANDAR OPERASIONAL PROSEDUR (SOP) OPERASIONAL</div>
+          
+          <div class="meta-info">
+            <table style="width: 100%;">
+              <tr>
+                <td><strong>Kategori SOP:</strong> ${categoryFilter}</td>
+                <td style="text-align: right;"><strong>Tanggal Cetak:</strong> ${todayStr}</td>
+              </tr>
+              <tr>
+                <td><strong>Total Dokumen SOP:</strong> ${filteredSops.length} Dokumen</td>
+                <td style="text-align: right;"><strong>Pencetak:</strong> ${currentUser?.name || 'Administrator'}</td>
+              </tr>
+            </table>
+          </div>
+
+          <table class="main-table">
+            <thead>
+              <tr>
+                <th style="width: 4%;">No</th>
+                <th style="width: 14%;">Kategori</th>
+                <th style="width: 22%;">Judul SOP</th>
+                <th style="width: 16%;">Komoditas &amp; Unit</th>
+                <th style="width: 26%;">Ringkasan Prosedur</th>
+                <th style="width: 10%;">Parameter</th>
+                <th style="width: 8%;">Tanggal Efektif</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+
+          <table class="sig-table">
+            <tr>
+              <td>
+                Mengetahui,<br/>
+                <strong>Kepala UPTD. BBKI Kotabaru</strong>
+                <br/><br/><br/><br/>
+                <u><strong>Susi Aengraini, S.Pi, M.Pi</strong></u>
+              </td>
+              <td>
+                Kotabaru, ${todayStr}<br/>
+                <strong>Tim Penyusun SOP UPTD</strong>
+                <br/><br/><br/><br/>
+                <u><strong>${currentUser?.name || 'Petugas UPTD'}</strong></u>
+              </td>
+            </tr>
+          </table>
+
+          <script>
+            window.onload = function() {
+              window.print();
+            };
+          </script>
+        </body>
+        </html>
+      `);
+    }
+    printWindow.document.close();
   };
 
   // --- Laporan Administrasi Kesekretariatan local states
@@ -2585,6 +3148,18 @@ export const ManajemenInternalView: React.FC = () => {
                 <Package className="h-3.5 w-3.5" />
                 <span>6. Catatan Pakan Buatan</span>
               </button>
+              <button
+                id="btn-segment-catatan-sop"
+                className={`px-3.5 py-1.5 rounded-lg font-bold transition-all text-[11px] flex items-center gap-1.5 ${
+                  budidayaActiveSegment === 'catatan_sop'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'
+                }`}
+                onClick={() => setBudidayaActiveSegment('catatan_sop')}
+              >
+                <ClipboardList className="h-3.5 w-3.5" />
+                <span>7. Catatan SOP (Pembenihan, Pembesaran &amp; Pakan)</span>
+              </button>
             </div>
           </div>
 
@@ -3374,14 +3949,37 @@ export const ManajemenInternalView: React.FC = () => {
                   </div>
                 </div>
 
-                <button
-                  id="btn-add-pakan-alami"
-                  onClick={() => handleOpenPakanAlamiModal()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700 shadow-md transition-all self-end cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Tambah Catatan Pakan Alami</span>
-                </button>
+                <div className="flex items-center gap-2 self-end">
+                  <button
+                    id="btn-print-pakan-alami"
+                    onClick={() => {
+                      const filteredPakanAlami = pakanAlamiRecords.filter(rec => {
+                        const matchesSearch = 
+                          rec.jenisPakan.toLowerCase().includes(searchPaText.toLowerCase()) ||
+                          rec.bahanUtama.toLowerCase().includes(searchPaText.toLowerCase()) ||
+                          rec.kulturMasal.toLowerCase().includes(searchPaText.toLowerCase()) ||
+                          (rec.catatan && rec.catatan.toLowerCase().includes(searchPaText.toLowerCase()));
+                        
+                        const matchesJenis = filterPaJenis === 'Semua' || rec.jenisPakan.toLowerCase() === filterPaJenis.toLowerCase();
+                        
+                        return matchesSearch && matchesJenis;
+                      });
+                      handlePrintPakanAlami(filteredPakanAlami);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>Cetak Laporan</span>
+                  </button>
+                  <button
+                    id="btn-add-pakan-alami"
+                    onClick={() => handleOpenPakanAlamiModal()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700 shadow-md transition-all cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Tambah Catatan Pakan Alami</span>
+                  </button>
+                </div>
               </div>
 
               {/* Records Grid */}
@@ -3439,6 +4037,13 @@ export const ManajemenInternalView: React.FC = () => {
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => handlePrintPakanAlami([rec])}
+                              className="p-1 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-all cursor-pointer"
+                              title="Cetak Catatan Ini"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => handleOpenPakanAlamiModal(rec)}
                               className="p-1 rounded-md text-slate-400 hover:text-blue-500 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all cursor-pointer"
@@ -3656,6 +4261,319 @@ export const ManajemenInternalView: React.FC = () => {
                         </div>
                       </div>
                     ))}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* SECTION 7: CATATAN SOP (PEMBENIHAN, PEMBESARAN & PEMBUATAN PAKAN MANDIRI) */}
+          {budidayaActiveSegment === 'catatan_sop' && (
+            <div className="space-y-4 animate-fade-in text-xs text-slate-700 dark:text-slate-300">
+              
+              {/* Header & Quick Category Stats */}
+              <div className="rounded-xl border border-slate-100 bg-linear-to-r from-emerald-900 via-teal-900 to-slate-900 p-5 text-white shadow-lg">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300 border border-emerald-400/30 uppercase tracking-wide">
+                        Standar Operasional Prosedur
+                      </span>
+                      <span className="text-[10px] text-emerald-200/80">UPTD BBKI Kotabaru</span>
+                    </div>
+                    <h3 className="text-base font-black text-white flex items-center gap-2">
+                      <ClipboardList className="h-5 w-5 text-emerald-400" />
+                      Catatan SOP Budidaya &amp; Pakan Mandiri
+                    </h3>
+                    <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                      Panduan baku Prosedur Operasional Standar mencakup tahapan Pembenihan (Hatchery), Pembesaran (Grow-out), serta Pembuatan Pakan Mandiri untuk menjamin mutu produksi dan keselamatan kerja.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-start md:self-center">
+                    <button
+                      id="btn-add-sop"
+                      onClick={() => handleOpenSopModal(null, 'Pembenihan')}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 px-3.5 py-2 font-bold text-white shadow-md transition-all cursor-pointer text-xs"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Tambah SOP Baru</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sub-Category Summary Badges */}
+                <div className="mt-4 pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div
+                    onClick={() => setFilterSopCategory('Pembenihan')}
+                    className={`cursor-pointer rounded-lg p-2.5 transition-all border ${
+                      filterSopCategory === 'Pembenihan'
+                        ? 'bg-emerald-800/80 border-emerald-400 shadow-sm'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-emerald-200 flex items-center gap-1.5">
+                        <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                        1. SOP Pembenihan
+                      </span>
+                      <span className="font-mono text-xs font-black bg-emerald-500/30 px-2 py-0.5 rounded-md text-emerald-200">
+                        {sopRecords.filter(s => s.category === 'Pembenihan').length} Dokumen
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setFilterSopCategory('Pembesaran')}
+                    className={`cursor-pointer rounded-lg p-2.5 transition-all border ${
+                      filterSopCategory === 'Pembesaran'
+                        ? 'bg-sky-800/80 border-sky-400 shadow-sm'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-sky-200 flex items-center gap-1.5">
+                        <TrendingUp className="h-3.5 w-3.5 text-sky-400" />
+                        2. SOP Pembesaran
+                      </span>
+                      <span className="font-mono text-xs font-black bg-sky-500/30 px-2 py-0.5 rounded-md text-sky-200">
+                        {sopRecords.filter(s => s.category === 'Pembesaran').length} Dokumen
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    onClick={() => setFilterSopCategory('Pembuatan Pakan Mandiri')}
+                    className={`cursor-pointer rounded-lg p-2.5 transition-all border ${
+                      filterSopCategory === 'Pembuatan Pakan Mandiri'
+                        ? 'bg-amber-800/80 border-amber-400 shadow-sm'
+                        : 'bg-white/5 border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-amber-200 flex items-center gap-1.5">
+                        <Package className="h-3.5 w-3.5 text-amber-400" />
+                        3. SOP Pakan Mandiri
+                      </span>
+                      <span className="font-mono text-xs font-black bg-amber-500/30 px-2 py-0.5 rounded-md text-amber-200">
+                        {sopRecords.filter(s => s.category === 'Pembuatan Pakan Mandiri').length} Dokumen
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Filter and Actions Bar */}
+              <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+                <div className="flex flex-wrap items-center gap-3 flex-1">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 mb-1 font-bold">Kategori SOP</label>
+                    <select
+                      id="filter-sop-category"
+                      value={filterSopCategory}
+                      onChange={(e) => setFilterSopCategory(e.target.value)}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-bold text-slate-700 focus:border-emerald-500 focus:outline-hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <option value="Semua">Semua Kategori (3 Modul)</option>
+                      <option value="Pembenihan">SOP Pembenihan</option>
+                      <option value="Pembesaran">SOP Pembesaran</option>
+                      <option value="Pembuatan Pakan Mandiri">SOP Pembuatan Pakan Mandiri</option>
+                    </select>
+                  </div>
+                  <div className="flex-1 min-w-[220px]">
+                    <label className="block text-[10px] text-slate-400 mb-1 font-bold">Cari Dokumen SOP</label>
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        id="search-sop-text"
+                        type="text"
+                        placeholder="Cari judul, komoditas, lokasi, atau prosedur..."
+                        value={searchSopText}
+                        onChange={(e) => setSearchSopText(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:border-emerald-500 focus:outline-hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {filterSopCategory !== 'Semua' && (
+                  <button
+                    onClick={() => setFilterSopCategory('Semua')}
+                    className="text-[11px] text-slate-500 hover:text-emerald-600 font-bold underline cursor-pointer self-end"
+                  >
+                    Tampilkan Semua Kategori
+                  </button>
+                )}
+              </div>
+
+              {/* Records Grid */}
+              {(() => {
+                const filteredSops = sopRecords.filter(rec => {
+                  const matchesCategory = filterSopCategory === 'Semua' || rec.category === filterSopCategory;
+                  const query = searchSopText.toLowerCase();
+                  const matchesSearch = 
+                    rec.title.toLowerCase().includes(query) ||
+                    (rec.commodityOrType && rec.commodityOrType.toLowerCase().includes(query)) ||
+                    (rec.targetStage && rec.targetStage.toLowerCase().includes(query)) ||
+                    rec.standardProcedure.toLowerCase().includes(query) ||
+                    (rec.parameterStandards && rec.parameterStandards.toLowerCase().includes(query)) ||
+                    (rec.preparedBy && rec.preparedBy.toLowerCase().includes(query));
+
+                  return matchesCategory && matchesSearch;
+                });
+
+                if (filteredSops.length === 0) {
+                  return (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/10">
+                      <FileCheck className="mx-auto h-8 w-8 text-slate-300 animate-bounce" />
+                      <h4 className="mt-4 font-bold text-slate-700 dark:text-slate-300 text-sm">Tidak Ada Dokumen SOP Ditemukan</h4>
+                      <p className="mt-1 text-slate-400 max-w-md mx-auto">
+                        Belum ada catatan Standar Operasional Prosedur untuk kategori "{filterSopCategory}". Silakan tambahkan SOP baru.
+                      </p>
+                      <button
+                        onClick={() => handleOpenSopModal(null, filterSopCategory === 'Semua' ? 'Pembenihan' : filterSopCategory as SopCategory)}
+                        className="mt-4 rounded-lg bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                      >
+                        Tambah Catatan SOP
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
+                    {filteredSops.map((rec) => {
+                      const categoryColors = {
+                        'Pembenihan': {
+                          badge: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                          icon: <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />,
+                          accent: 'border-l-4 border-l-emerald-500'
+                        },
+                        'Pembesaran': {
+                          badge: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+                          icon: <TrendingUp className="h-4 w-4 text-sky-600 dark:text-sky-400" />,
+                          accent: 'border-l-4 border-l-sky-500'
+                        },
+                        'Pembuatan Pakan Mandiri': {
+                          badge: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                          icon: <Package className="h-4 w-4 text-amber-600 dark:text-amber-400" />,
+                          accent: 'border-l-4 border-l-amber-500'
+                        }
+                      }[rec.category] || {
+                        badge: 'bg-slate-100 text-slate-700 border-slate-200',
+                        icon: <FileText className="h-4 w-4 text-slate-600" />,
+                        accent: 'border-l-4 border-l-slate-400'
+                      };
+
+                      return (
+                        <div
+                          key={rec.id}
+                          className={`group relative rounded-xl border border-slate-100 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 transition-all duration-300 hover:shadow-lg ${categoryColors.accent}`}
+                        >
+                          {/* Card Header */}
+                          <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-900 pb-3 mb-3 gap-2">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${categoryColors.badge}`}>
+                                  {categoryColors.icon}
+                                  {rec.category}
+                                </span>
+                                {rec.commodityOrType && (
+                                  <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                    {rec.commodityOrType}
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-black text-slate-800 dark:text-slate-100 text-sm mt-1 leading-snug">
+                                {rec.title}
+                              </h4>
+                              {rec.targetStage && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1">
+                                  <Building className="h-3 w-3 text-slate-400" />
+                                  <span>Unit/Lokasi: {rec.targetStage}</span>
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleOpenSopModal(rec)}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all cursor-pointer"
+                                title="Edit Dokumen SOP"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Hapus catatan SOP "${rec.title}"?`)) {
+                                    deleteSopRecord(rec.id);
+                                  }
+                                }}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all cursor-pointer"
+                                title="Hapus Dokumen SOP"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Procedure Steps */}
+                          <div className="space-y-3">
+                            <div>
+                              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1 flex items-center gap-1">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                                Prosedur Operasional Standar:
+                              </span>
+                              <div className="rounded-lg bg-slate-50 dark:bg-slate-900/80 p-3 text-slate-700 dark:text-slate-300 text-[11px] leading-relaxed border border-slate-100 dark:border-slate-800 font-mono whitespace-pre-line">
+                                {rec.standardProcedure}
+                              </div>
+                            </div>
+
+                            {/* Key Parameters */}
+                            {rec.parameterStandards && (
+                              <div>
+                                <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+                                  Standar Kriteria &amp; Parameter Kunci:
+                                </span>
+                                <div className="rounded-lg bg-emerald-500/5 p-2.5 text-emerald-800 dark:text-emerald-300 text-[11px] border border-emerald-500/20 font-semibold">
+                                  {rec.parameterStandards}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Safety & K3 */}
+                            {rec.safetyNotes && (
+                              <div>
+                                <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+                                  Catatan K3 &amp; Keselamatan Kerja:
+                                </span>
+                                <div className="rounded-lg bg-amber-500/5 p-2 text-amber-800 dark:text-amber-300 text-[11px] border border-amber-500/20 italic">
+                                  ⚠️ {rec.safetyNotes}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Footer Signatures */}
+                            <div className="pt-2 border-t border-slate-100 dark:border-slate-900 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                              <div className="flex items-center gap-1.5">
+                                <User className="h-3 w-3" />
+                                <span>Penyusun: <strong className="text-slate-700 dark:text-slate-300">{rec.preparedBy}</strong></span>
+                              </div>
+                              {rec.approvedBy && (
+                                <div className="flex items-center gap-1.5">
+                                  <Shield className="h-3 w-3 text-emerald-500" />
+                                  <span>Disetujui: <strong className="text-emerald-700 dark:text-emerald-400">{rec.approvedBy}</strong></span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-1 text-slate-400 font-mono">
+                                <Calendar className="h-3 w-3" />
+                                <span>Efektif: {rec.revisedDate}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })()}
@@ -3965,6 +4883,177 @@ export const ManajemenInternalView: React.FC = () => {
                 </button>
               </div>
 
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Input / Edit Catatan SOP */}
+      {showSopModal && (
+        <div id="modal-sop-record" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 my-8 animate-fade-in">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-900 pb-3">
+              <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-emerald-600" />
+                {selectedSopForEdit ? 'Perbarui Catatan SOP' : 'Tambah Catatan SOP Baru'}
+              </h3>
+              <button
+                onClick={() => setShowSopModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-1 rounded-md"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitSop} className="space-y-4 text-xs">
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Kategori SOP *</label>
+                  <select
+                    id="sop-form-category"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-bold"
+                    value={sopCategory}
+                    onChange={(e) => setSopCategory(e.target.value as SopCategory)}
+                  >
+                    <option value="Pembenihan">1. Pembenihan (Hatchery / Breeding)</option>
+                    <option value="Pembesaran">2. Pembesaran (Grow-out / Enlistment)</option>
+                    <option value="Pembuatan Pakan Mandiri">3. Pembuatan Pakan Mandiri (Feed Formulation)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Tanggal Berlaku / Efektif</label>
+                  <input
+                    id="sop-form-date"
+                    type="date"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono"
+                    value={sopRevisedDate}
+                    onChange={(e) => setSopRevisedDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Judul Standar Operasional Prosedur (SOP) *</label>
+                <input
+                  id="sop-form-title"
+                  type="text"
+                  required
+                  placeholder="Misal: SOP Seleksi Induk & Pemijahan Ikan Nila Merah"
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-semibold"
+                  value={sopTitle}
+                  onChange={(e) => setSopTitle(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Komoditas / Jenis Spesifik</label>
+                  <input
+                    id="sop-form-commodity"
+                    type="text"
+                    placeholder="Misal: Nila Merah / Udang Vaname / Pelet Apung 30%"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    value={sopCommodityOrType}
+                    onChange={(e) => setSopCommodityOrType(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Unit Kerja / Lokasi Operasional</label>
+                  <input
+                    id="sop-form-stage"
+                    type="text"
+                    placeholder="Misal: Hatchery Air Tawar / Tambak Petak 2 / Mesin Extruder"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    value={sopTargetStage}
+                    onChange={(e) => setSopTargetStage(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Langkah-Langkah Prosedur Standar (Urutan Kerja) *</label>
+                <textarea
+                  id="sop-form-procedure"
+                  required
+                  rows={5}
+                  placeholder="1. Langkah pertama...&#10;2. Langkah kedua...&#10;3. Langkah ketiga..."
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900 font-mono leading-relaxed"
+                  value={sopStandardProcedure}
+                  onChange={(e) => setSopStandardProcedure(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Standar Parameter Kunci / Kriteria Keberhasilan</label>
+                <input
+                  id="sop-form-parameters"
+                  type="text"
+                  placeholder="Misal: pH: 7.0 - 8.2, DO > 4.5 mg/L, Suhu: 28 - 30°C, Daya Apung > 95%"
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                  value={sopParameterStandards}
+                  onChange={(e) => setSopParameterStandards(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Catatan Keselamatan &amp; Kesehatan Kerja (K3) / Sanitasi</label>
+                <input
+                  id="sop-form-safety"
+                  type="text"
+                  placeholder="Misal: Gunakan APD masker N95, sarung tangan & boots karet saat sterilisasi"
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                  value={sopSafetyNotes}
+                  onChange={(e) => setSopSafetyNotes(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Penanggung Jawab / Penyusun</label>
+                  <input
+                    id="sop-form-prepared"
+                    type="text"
+                    required
+                    placeholder="Nama Teknisi / Penyusun"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    value={sopPreparedBy}
+                    onChange={(e) => setSopPreparedBy(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Disetujui Oleh (Pejabat / Kepala)</label>
+                  <input
+                    id="sop-form-approved"
+                    type="text"
+                    placeholder="Misal: Susi Aengraini, S.Pi, M.Pi (Kepala UPTD)"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    value={sopApprovedBy}
+                    onChange={(e) => setSopApprovedBy(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-900 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowSopModal(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-5 py-2 font-bold text-white hover:bg-emerald-700 shadow-md cursor-pointer"
+                >
+                  {selectedSopForEdit ? 'Simpan Perubahan' : 'Tambah SOP'}
+                </button>
+              </div>
             </form>
           </div>
         </div>
