@@ -31,6 +31,13 @@ import {
   SopRecord,
   SopCategory,
 } from '../types';
+import {
+  COLLECTIONS,
+  saveDocument,
+  removeDocument,
+  subscribeCollection,
+  saveAppSetting,
+} from '../services/firestoreService';
 
 const logoSaijaan = '/src/assets/images/logo_saijaan_1783736241120.jpg';
 
@@ -41,6 +48,7 @@ interface AppContextType {
   setIsLoggedIn: (loggedIn: boolean) => void;
   darkMode: boolean;
   setDarkMode: (dark: boolean) => void;
+  isFirebaseReady: boolean;
   
   // Seeds
   seeds: FishSeed[];
@@ -1068,7 +1076,6 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     kasubbagStatus: 'Diketahui',
     acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
     kepalaStatus: 'Pending',
-    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-5',
@@ -1085,9 +1092,7 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     pokjaStatus: 'Terverifikasi',
     verifiedByPokja: 'Irwan Saputra (Ketua Tim Pokja)',
     kasubbagStatus: 'Pending',
-    acknowledgedByKasubbag: undefined,
     kepalaStatus: 'Pending',
-    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-6',
@@ -1146,7 +1151,6 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     kasubbagStatus: 'Diketahui',
     acknowledgedByKasubbag: 'H. Marzuki, S.Pi (Kasubbag TU)',
     kepalaStatus: 'Pending',
-    approvedByKepalaUPTD: undefined
   },
   {
     id: 'bt-9',
@@ -1161,11 +1165,8 @@ const DEFAULT_BUDIDAYA_TRANSACTIONS: BudidayaTransaction[] = [
     notes: 'Pencegahan infeksi jamur pada telur patin',
     technicianName: 'Siti Rahmah, A.Md (Teknisi)',
     pokjaStatus: 'Pending',
-    verifiedByPokja: undefined,
     kasubbagStatus: 'Pending',
-    acknowledgedByKasubbag: undefined,
     kepalaStatus: 'Pending',
-    approvedByKepalaUPTD: undefined
   }
 ];
 
@@ -1482,6 +1483,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [notifications, setNotifications] = useState<string[]>([]);
+  const [isFirebaseReady, setIsFirebaseReady] = useState<boolean>(true);
 
   const [uptdLogoUrl, setUptdLogoUrl] = useState<string>(() => {
     return localStorage.getItem('uptd_logo_url') || logoSaijaan;
@@ -1491,13 +1493,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return localStorage.getItem('uptd_login_bg_url') || 'https://images.unsplash.com/photo-1504618223053-559bdef9dd5a?auto=format&fit=crop&w=1920&q=80';
   });
 
-  // LocalStorage synchronizers
+  // Realtime Firestore synchronization for all collections
+  useEffect(() => {
+    const unsubs = [
+      subscribeCollection<FishSeed>(COLLECTIONS.FISH_SEEDS, (data) => setSeeds(data), DEFAULT_SEEDS),
+      subscribeCollection<SeedOrder>(COLLECTIONS.SEED_ORDERS, (data) => setOrders(data), DEFAULT_ORDERS),
+      subscribeCollection<FeedProduct>(COLLECTIONS.FEED_PRODUCTS, (data) => setFeedProducts(data), DEFAULT_FEED_PRODUCTS),
+      subscribeCollection<FeedOrder>(COLLECTIONS.FEED_ORDERS, (data) => setFeedOrders(data), DEFAULT_FEED_ORDERS),
+      subscribeCollection<FishHealthConsultation>(COLLECTIONS.CONSULTATIONS, (data) => setConsultations(data), DEFAULT_CONSULTATIONS),
+      subscribeCollection<WaterQualityRecord>(COLLECTIONS.WATER_RECORDS, (data) => setWaterRecords(data), DEFAULT_WATER_RECORDS),
+      subscribeCollection<GroupWaterRecord>(COLLECTIONS.GROUP_WATER_RECORDS, (data) => setGroupWaterRecords(data), DEFAULT_GROUP_WATER_RECORDS),
+      subscribeCollection<MarketPrice>(COLLECTIONS.MARKET_PRICES, (data) => setMarketPrices(data), DEFAULT_MARKET_PRICES),
+      subscribeCollection<MarketArticle>(COLLECTIONS.MARKET_ARTICLES, (data) => setMarketArticles(data), DEFAULT_MARKET_ARTICLES),
+      subscribeCollection<DailyWorkLog>(COLLECTIONS.WORK_LOGS, (data) => setWorkLogs(data), DEFAULT_WORK_LOGS),
+      subscribeCollection<FinancialTransaction>(COLLECTIONS.FINANCIAL_TRANSACTIONS, (data) => setTransactions(data), DEFAULT_TRANSACTIONS),
+      subscribeCollection<ProductionRecord>(COLLECTIONS.PRODUCTION_RECORDS, (data) => setProductionRecords(data), DEFAULT_PRODUCTION),
+      subscribeCollection<FixedAsset>(COLLECTIONS.FIXED_ASSETS, (data) => setFixedAssets(data), DEFAULT_FIXED_ASSETS),
+      subscribeCollection<BudidayaCycle>(COLLECTIONS.BUDIDAYA_CYCLES, (data) => setBudidayaCycles(data), DEFAULT_BUDIDAYA_CYCLES),
+      subscribeCollection<BudidayaTransaction>(COLLECTIONS.BUDIDAYA_TRANSACTIONS, (data) => setBudidayaTransactions(data), DEFAULT_BUDIDAYA_TRANSACTIONS),
+      subscribeCollection<SecretariatRecord>(COLLECTIONS.SECRETARIAT_RECORDS, (data) => setSecretariatRecords(data), DEFAULT_SECRETARIAT),
+      subscribeCollection<SecretariatRecap>(COLLECTIONS.SECRETARIAT_RECAPS, (data) => setSecretariatRecaps(data), DEFAULT_SECRETARIAT_RECAPS),
+      subscribeCollection<PakanAlamiRecord>(COLLECTIONS.PAKAN_ALAMI_RECORDS, (data) => setPakanAlamiRecords(data), DEFAULT_PAKAN_ALAMI),
+      subscribeCollection<PakanBuatanRecord>(COLLECTIONS.PAKAN_BUATAN_RECORDS, (data) => setPakanBuatanRecords(data), DEFAULT_PAKAN_BUATAN),
+      subscribeCollection<SpjSubKegiatanRecord>(COLLECTIONS.SPJ_SUB_KEGIATAN, (data) => setSpjSubKegiatanRecords(data), DEFAULT_SPJ_SUB_KEGIATAN),
+      subscribeCollection<SopRecord>(COLLECTIONS.SOP_RECORDS, (data) => setSopRecords(data), DEFAULT_SOP_RECORDS),
+      subscribeCollection<Employee>(COLLECTIONS.EMPLOYEES, (data) => setEmployees(data)),
+    ];
+
+    setIsFirebaseReady(true);
+
+    return () => {
+      unsubs.forEach((unsub) => {
+        try {
+          unsub();
+        } catch (e) {
+          // ignore
+        }
+      });
+    };
+  }, []);
+
+  // LocalStorage & Firebase settings synchronizers
   useEffect(() => {
     localStorage.setItem('uptd_logo_url', uptdLogoUrl);
+    saveAppSetting('uptd_logo_url', uptdLogoUrl);
   }, [uptdLogoUrl]);
 
   useEffect(() => {
     localStorage.setItem('uptd_login_bg_url', loginBgUrl);
+    saveAppSetting('uptd_login_bg_url', loginBgUrl);
   }, [loginBgUrl]);
 
   useEffect(() => {
@@ -1614,7 +1658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotifications([]);
   };
 
-  // CRUD Implementations
+  // CRUD Implementations with Firestore Realtime Sync
   // -- Seeds
   const addSeed = (seedData: Omit<FishSeed, 'id'>) => {
     const newSeed: FishSeed = {
@@ -1622,11 +1666,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `seed-${Date.now()}`
     };
     setSeeds(prev => [...prev, newSeed]);
+    saveDocument(COLLECTIONS.FISH_SEEDS, newSeed);
     addNotification(`Stok Benih baru ditambahkan: ${newSeed.name}`);
   };
 
   const updateSeed = (updatedSeed: FishSeed) => {
     setSeeds(prev => prev.map(s => s.id === updatedSeed.id ? updatedSeed : s));
+    saveDocument(COLLECTIONS.FISH_SEEDS, updatedSeed);
     addNotification(`Stok Benih '${updatedSeed.name}' berhasil diperbarui`);
   };
 
@@ -1634,6 +1680,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const seed = seeds.find(s => s.id === id);
     if (seed) {
       setSeeds(prev => prev.filter(s => s.id !== id));
+      removeDocument(COLLECTIONS.FISH_SEEDS, id);
       addNotification(`Benih '${seed.name}' berhasil dihapus`);
     }
   };
@@ -1649,12 +1696,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     
     setOrders(prev => [newOrder, ...prev]);
+    saveDocument(COLLECTIONS.SEED_ORDERS, newOrder);
     
     // Automatically reduce seed stock if status is not 'Dibatalkan'
     if (newOrder.status !== 'Dibatalkan') {
       setSeeds(prev => prev.map(s => {
         if (s.id === newOrder.seedId) {
-          return { ...s, stock: Math.max(0, s.stock - newOrder.quantity) };
+          const updated = { ...s, stock: Math.max(0, s.stock - newOrder.quantity) };
+          saveDocument(COLLECTIONS.FISH_SEEDS, updated);
+          return updated;
         }
         return s;
       }));
@@ -1674,6 +1724,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         receiptNumber: generateReceiptNumber('FIN')
       };
       setTransactions(prev => [financeTrans, ...prev]);
+      saveDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, financeTrans);
     }
 
     addNotification(`Pesanan baru dibuat untuk ${newOrder.customerName} (${newOrder.receiptNumber})`);
@@ -1684,20 +1735,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const originalOrder = orders.find(o => o.id === updatedOrder.id);
     
     setOrders(prev => prev.map(o => o.id === updatedOrder.id ? updatedOrder : o));
+    saveDocument(COLLECTIONS.SEED_ORDERS, updatedOrder);
     
     // Adjust stock depending on changes in status or quantity
     if (originalOrder) {
       // Stock adjustment logic
       if (originalOrder.status === 'Dibatalkan' && updatedOrder.status !== 'Dibatalkan') {
         // Was canceled, now active -> reduce stock
-        setSeeds(prev => prev.map(s => s.id === updatedOrder.seedId ? { ...s, stock: Math.max(0, s.stock - updatedOrder.quantity) } : s));
+        setSeeds(prev => prev.map(s => {
+          if (s.id === updatedOrder.seedId) {
+            const updated = { ...s, stock: Math.max(0, s.stock - updatedOrder.quantity) };
+            saveDocument(COLLECTIONS.FISH_SEEDS, updated);
+            return updated;
+          }
+          return s;
+        }));
       } else if (originalOrder.status !== 'Dibatalkan' && updatedOrder.status === 'Dibatalkan') {
         // Was active, now canceled -> restore stock
-        setSeeds(prev => prev.map(s => s.id === updatedOrder.seedId ? { ...s, stock: s.stock + updatedOrder.quantity } : s));
+        setSeeds(prev => prev.map(s => {
+          if (s.id === updatedOrder.seedId) {
+            const updated = { ...s, stock: s.stock + updatedOrder.quantity };
+            saveDocument(COLLECTIONS.FISH_SEEDS, updated);
+            return updated;
+          }
+          return s;
+        }));
       } else if (originalOrder.quantity !== updatedOrder.quantity && updatedOrder.status !== 'Dibatalkan') {
         // Quantity changed -> adjust variance
         const variance = updatedOrder.quantity - originalOrder.quantity;
-        setSeeds(prev => prev.map(s => s.id === updatedOrder.seedId ? { ...s, stock: Math.max(0, s.stock - variance) } : s));
+        setSeeds(prev => prev.map(s => {
+          if (s.id === updatedOrder.seedId) {
+            const updated = { ...s, stock: Math.max(0, s.stock - variance) };
+            saveDocument(COLLECTIONS.FISH_SEEDS, updated);
+            return updated;
+          }
+          return s;
+        }));
       }
 
       // Financial sync on Order Status complete
@@ -1716,6 +1789,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             receiptNumber: generateReceiptNumber('FIN')
           };
           setTransactions(prev => [financeTrans, ...prev]);
+          saveDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, financeTrans);
         }
       }
     }
@@ -1727,9 +1801,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const order = orders.find(o => o.id === id);
     if (order) {
       setOrders(prev => prev.filter(o => o.id !== id));
+      removeDocument(COLLECTIONS.SEED_ORDERS, id);
       // If it wasn't canceled, restore stock upon deletion
       if (order.status !== 'Dibatalkan') {
-        setSeeds(prev => prev.map(s => s.id === order.seedId ? { ...s, stock: s.stock + order.quantity } : s));
+        setSeeds(prev => prev.map(s => {
+          if (s.id === order.seedId) {
+            const updated = { ...s, stock: s.stock + order.quantity };
+            saveDocument(COLLECTIONS.FISH_SEEDS, updated);
+            return updated;
+          }
+          return s;
+        }));
       }
       addNotification(`Pesanan ${order.receiptNumber} berhasil dihapus`);
     }
@@ -1742,11 +1824,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `feed-${Date.now()}`
     };
     setFeedProducts(prev => [...prev, newFeed]);
+    saveDocument(COLLECTIONS.FEED_PRODUCTS, newFeed);
     addNotification(`Produk Pakan Mandiri baru ditambahkan: ${newFeed.name}`);
   };
 
   const updateFeedProduct = (updatedFeed: FeedProduct) => {
     setFeedProducts(prev => prev.map(f => f.id === updatedFeed.id ? updatedFeed : f));
+    saveDocument(COLLECTIONS.FEED_PRODUCTS, updatedFeed);
     addNotification(`Pakan Mandiri '${updatedFeed.name}' berhasil diperbarui`);
   };
 
@@ -1754,6 +1838,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const feed = feedProducts.find(f => f.id === id);
     if (feed) {
       setFeedProducts(prev => prev.filter(f => f.id !== id));
+      removeDocument(COLLECTIONS.FEED_PRODUCTS, id);
       addNotification(`Pakan Mandiri '${feed.name}' berhasil dihapus`);
     }
   };
@@ -1769,12 +1854,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     setFeedOrders(prev => [newOrder, ...prev]);
+    saveDocument(COLLECTIONS.FEED_ORDERS, newOrder);
 
     // Automatically reduce feed stock if status is not 'Dibatalkan'
     if (newOrder.status !== 'Dibatalkan') {
       setFeedProducts(prev => prev.map(f => {
         if (f.id === newOrder.feedId) {
-          return { ...f, stock: Math.max(0, f.stock - newOrder.quantityKg) };
+          const updated = { ...f, stock: Math.max(0, f.stock - newOrder.quantityKg) };
+          saveDocument(COLLECTIONS.FEED_PRODUCTS, updated);
+          return updated;
         }
         return f;
       }));
@@ -1794,6 +1882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         receiptNumber: generateReceiptNumber('FIN')
       };
       setTransactions(prev => [financeTrans, ...prev]);
+      saveDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, financeTrans);
     }
 
     addNotification(`Pesanan pakan mandiri berhasil dibuat untuk ${newOrder.customerName} (${newOrder.receiptNumber})`);
@@ -1804,19 +1893,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const originalOrder = feedOrders.find(o => o.id === updatedOrder.id);
 
     setFeedOrders(prev => prev.map(o => o.id === updatedOrder.id ? updatedOrder : o));
+    saveDocument(COLLECTIONS.FEED_ORDERS, updatedOrder);
 
     // Adjust feed stock based on changes in status or quantity
     if (originalOrder) {
       if (originalOrder.status === 'Dibatalkan' && updatedOrder.status !== 'Dibatalkan') {
         // Was canceled, now active -> reduce stock
-        setFeedProducts(prev => prev.map(f => f.id === updatedOrder.feedId ? { ...f, stock: Math.max(0, f.stock - updatedOrder.quantityKg) } : f));
+        setFeedProducts(prev => prev.map(f => {
+          if (f.id === updatedOrder.feedId) {
+            const updated = { ...f, stock: Math.max(0, f.stock - updatedOrder.quantityKg) };
+            saveDocument(COLLECTIONS.FEED_PRODUCTS, updated);
+            return updated;
+          }
+          return f;
+        }));
       } else if (originalOrder.status !== 'Dibatalkan' && updatedOrder.status === 'Dibatalkan') {
         // Was active, now canceled -> restore stock
-        setFeedProducts(prev => prev.map(f => f.id === updatedOrder.feedId ? { ...f, stock: f.stock + updatedOrder.quantityKg } : f));
+        setFeedProducts(prev => prev.map(f => {
+          if (f.id === updatedOrder.feedId) {
+            const updated = { ...f, stock: f.stock + updatedOrder.quantityKg };
+            saveDocument(COLLECTIONS.FEED_PRODUCTS, updated);
+            return updated;
+          }
+          return f;
+        }));
       } else if (originalOrder.quantityKg !== updatedOrder.quantityKg && updatedOrder.status !== 'Dibatalkan') {
         // Quantity changed -> adjust variance
         const variance = updatedOrder.quantityKg - originalOrder.quantityKg;
-        setFeedProducts(prev => prev.map(f => f.id === updatedOrder.feedId ? { ...f, stock: Math.max(0, f.stock - variance) } : f));
+        setFeedProducts(prev => prev.map(f => {
+          if (f.id === updatedOrder.feedId) {
+            const updated = { ...f, stock: Math.max(0, f.stock - variance) };
+            saveDocument(COLLECTIONS.FEED_PRODUCTS, updated);
+            return updated;
+          }
+          return f;
+        }));
       }
 
       // Financial sync on Order Status complete
@@ -1835,6 +1946,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             receiptNumber: generateReceiptNumber('FIN')
           };
           setTransactions(prev => [financeTrans, ...prev]);
+          saveDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, financeTrans);
         }
       }
     }
@@ -1846,8 +1958,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const order = feedOrders.find(o => o.id === id);
     if (order) {
       setFeedOrders(prev => prev.filter(o => o.id !== id));
+      removeDocument(COLLECTIONS.FEED_ORDERS, id);
       if (order.status !== 'Dibatalkan') {
-        setFeedProducts(prev => prev.map(f => f.id === order.feedId ? { ...f, stock: f.stock + order.quantityKg } : f));
+        setFeedProducts(prev => prev.map(f => {
+          if (f.id === order.feedId) {
+            const updated = { ...f, stock: f.stock + order.quantityKg };
+            saveDocument(COLLECTIONS.FEED_PRODUCTS, updated);
+            return updated;
+          }
+          return f;
+        }));
       }
       addNotification(`Pesanan pakan ${order.receiptNumber} berhasil dihapus`);
     }
@@ -1862,11 +1982,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setConsultations(prev => [newConsult, ...prev]);
+    saveDocument(COLLECTIONS.CONSULTATIONS, newConsult);
     addNotification(`Konsultasi baru diajukan oleh ${newConsult.requesterName} untuk ikan ${newConsult.fishSpecies}`);
   };
 
   const updateConsultation = (updatedConsult: FishHealthConsultation) => {
-    setConsultations(prev => prev.map(c => c.id === updatedConsult.id ? { ...updatedConsult, updatedAt: new Date().toISOString() } : c));
+    const updated = { ...updatedConsult, updatedAt: new Date().toISOString() };
+    setConsultations(prev => prev.map(c => c.id === updatedConsult.id ? updated : c));
+    saveDocument(COLLECTIONS.CONSULTATIONS, updated);
     addNotification(`Konsultasi dari ${updatedConsult.requesterName} diperbarui (${updatedConsult.status})`);
   };
 
@@ -1874,6 +1997,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const consult = consultations.find(c => c.id === id);
     if (consult) {
       setConsultations(prev => prev.filter(c => c.id !== id));
+      removeDocument(COLLECTIONS.CONSULTATIONS, id);
       addNotification(`Konsultasi ${consult.requesterName} dihapus`);
     }
   };
@@ -1900,6 +2024,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setWaterRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.WATER_RECORDS, newRecord);
     addNotification(`Kualitas Air Kolam '${newRecord.poolName}' dicatat. Status: ${status}`);
   };
 
@@ -1907,6 +2032,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const record = waterRecords.find(w => w.id === id);
     if (record) {
       setWaterRecords(prev => prev.filter(w => w.id !== id));
+      removeDocument(COLLECTIONS.WATER_RECORDS, id);
       addNotification(`Catatan kualitas air ${record.poolName} dihapus`);
     }
   };
@@ -1949,11 +2075,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setGroupWaterRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.GROUP_WATER_RECORDS, newRecord);
     addNotification(`Parameter kualitas air Kelompok '${newRecord.groupName}' berhasil dicatat.`);
   };
 
   const updateGroupWaterRecord = (updatedRecord: GroupWaterRecord) => {
     setGroupWaterRecords(prev => prev.map(rec => rec.id === updatedRecord.id ? updatedRecord : rec));
+    saveDocument(COLLECTIONS.GROUP_WATER_RECORDS, updatedRecord);
     addNotification(`Parameter air Kelompok '${updatedRecord.groupName}' berhasil diperbarui.`);
   };
 
@@ -1961,13 +2089,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const record = groupWaterRecords.find(w => w.id === id);
     if (record) {
       setGroupWaterRecords(prev => prev.filter(w => w.id !== id));
+      removeDocument(COLLECTIONS.GROUP_WATER_RECORDS, id);
       addNotification(`Catatan kualitas air kelompok ${record.groupName} dihapus`);
     }
   };
 
   // -- Market Prices
   const updateMarketPrice = (updatedPrice: MarketPrice) => {
-    setMarketPrices(prev => prev.map(mp => mp.id === updatedPrice.id ? { ...updatedPrice, lastUpdated: new Date().toISOString().slice(0, 10) } : mp));
+    const updated = { ...updatedPrice, lastUpdated: new Date().toISOString().slice(0, 10) };
+    setMarketPrices(prev => prev.map(mp => mp.id === updatedPrice.id ? updated : mp));
+    saveDocument(COLLECTIONS.MARKET_PRICES, updated);
     addNotification(`Harga pasar untuk ${updatedPrice.fishName} diperbarui`);
   };
 
@@ -1978,6 +2109,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lastUpdated: new Date().toISOString().slice(0, 10),
     };
     setMarketPrices(prev => [...prev, newPrice]);
+    saveDocument(COLLECTIONS.MARKET_PRICES, newPrice);
     addNotification(`Informasi harga pasar baru ditambahkan untuk ${newPrice.fishName}`);
   };
 
@@ -1985,6 +2117,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const price = marketPrices.find(p => p.id === id);
     if (price) {
       setMarketPrices(prev => prev.filter(p => p.id !== id));
+      removeDocument(COLLECTIONS.MARKET_PRICES, id);
       addNotification(`Harga pasar ${price.fishName} dihapus`);
     }
   };
@@ -1997,11 +2130,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
     };
     setMarketArticles(prev => [newArticle, ...prev]);
+    saveDocument(COLLECTIONS.MARKET_ARTICLES, newArticle);
     addNotification(`Kilas Berita baru ditambahkan: "${newArticle.title}"`);
   };
 
   const updateMarketArticle = (updatedArticle: MarketArticle) => {
     setMarketArticles(prev => prev.map(art => art.id === updatedArticle.id ? updatedArticle : art));
+    saveDocument(COLLECTIONS.MARKET_ARTICLES, updatedArticle);
     addNotification(`Kilas Berita "${updatedArticle.title}" berhasil diperbarui`);
   };
 
@@ -2009,6 +2144,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const article = marketArticles.find(art => art.id === id);
     if (article) {
       setMarketArticles(prev => prev.filter(art => art.id !== id));
+      removeDocument(COLLECTIONS.MARKET_ARTICLES, id);
       addNotification(`Kilas Berita "${article.title}" telah dihapus`);
     }
   };
@@ -2021,11 +2157,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       date: ('date' in logData && logData.date) ? logData.date : new Date().toISOString().slice(0, 10),
     };
     setWorkLogs(prev => [newLog, ...prev]);
+    saveDocument(COLLECTIONS.WORK_LOGS, newLog);
     addNotification(`Kinerja Harian diajukan oleh ${newLog.employeeName}`);
   };
 
   const updateWorkLog = (updatedLog: DailyWorkLog) => {
     setWorkLogs(prev => prev.map(l => l.id === updatedLog.id ? updatedLog : l));
+    saveDocument(COLLECTIONS.WORK_LOGS, updatedLog);
     addNotification(`Kinerja harian ${updatedLog.employeeName} berstatus ${updatedLog.status}`);
   };
 
@@ -2033,6 +2171,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const log = workLogs.find(l => l.id === id);
     if (log) {
       setWorkLogs(prev => prev.filter(l => l.id !== id));
+      removeDocument(COLLECTIONS.WORK_LOGS, id);
       addNotification(`Kinerja harian tanggal ${log.date} dihapus`);
     }
   };
@@ -2046,6 +2185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       receiptNumber: generateReceiptNumber('FIN'),
     };
     setTransactions(prev => [newTrans, ...prev]);
+    saveDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, newTrans);
     addNotification(`Transaksi ${newTrans.type} baru dicatat: ${newTrans.category} - Rp ${newTrans.amount.toLocaleString('id-ID')}`);
   };
 
@@ -2053,6 +2193,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const trans = transactions.find(t => t.id === id);
     if (trans) {
       setTransactions(prev => prev.filter(t => t.id !== id));
+      removeDocument(COLLECTIONS.FINANCIAL_TRANSACTIONS, id);
       addNotification(`Transaksi keuangan ${trans.receiptNumber} dihapus`);
     }
   };
@@ -2064,11 +2205,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `asset-${Date.now()}`,
     };
     setFixedAssets(prev => [newAsset, ...prev]);
+    saveDocument(COLLECTIONS.FIXED_ASSETS, newAsset);
     addNotification(`Aset Tetap baru berhasil dicatat: ${newAsset.name} (${newAsset.code})`);
   };
 
   const updateFixedAsset = (updatedAsset: FixedAsset) => {
     setFixedAssets(prev => prev.map(a => a.id === updatedAsset.id ? updatedAsset : a));
+    saveDocument(COLLECTIONS.FIXED_ASSETS, updatedAsset);
     addNotification(`Informasi Aset Tetap ${updatedAsset.name} diperbarui.`);
   };
 
@@ -2076,6 +2219,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const asset = fixedAssets.find(a => a.id === id);
     if (asset) {
       setFixedAssets(prev => prev.filter(a => a.id !== id));
+      removeDocument(COLLECTIONS.FIXED_ASSETS, id);
       addNotification(`Aset Tetap ${asset.name} (${asset.code}) dihapus.`);
     }
   };
@@ -2092,12 +2236,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: cycleData.id || `cycle-${Date.now()}`,
     };
     setBudidayaCycles(prev => [newCycle, ...prev]);
+    saveDocument(COLLECTIONS.BUDIDAYA_CYCLES, newCycle);
     addNotification(`Siklus Budidaya Baru berhasil dimulai: ${newCycle.name}`);
     return newCycle.id;
   };
 
   const updateBudidayaCycle = (updatedCycle: BudidayaCycle) => {
     setBudidayaCycles(prev => prev.map(c => c.id === updatedCycle.id ? updatedCycle : c));
+    saveDocument(COLLECTIONS.BUDIDAYA_CYCLES, updatedCycle);
     addNotification(`Informasi Siklus Budidaya ${updatedCycle.name} diperbarui.`);
   };
 
@@ -2105,6 +2251,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cycle = budidayaCycles.find(c => c.id === id);
     if (cycle) {
       setBudidayaCycles(prev => prev.filter(c => c.id !== id));
+      removeDocument(COLLECTIONS.BUDIDAYA_CYCLES, id);
       // Also delete associated transactions to keep data clean
       setBudidayaTransactions(prev => prev.filter(t => t.cycleId !== id));
       addNotification(`Siklus Budidaya ${cycle.name} berhasil dihapus.`);
@@ -2118,11 +2265,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `bt-${Date.now()}`,
     };
     setBudidayaTransactions(prev => [newTrans, ...prev]);
+    saveDocument(COLLECTIONS.BUDIDAYA_TRANSACTIONS, newTrans);
     addNotification(`Catatan transaksi budidaya berhasil ditambahkan.`);
   };
 
   const updateBudidayaTransaction = (updatedTrans: BudidayaTransaction) => {
     setBudidayaTransactions(prev => prev.map(t => t.id === updatedTrans.id ? updatedTrans : t));
+    saveDocument(COLLECTIONS.BUDIDAYA_TRANSACTIONS, updatedTrans);
     addNotification(`Catatan transaksi budidaya berhasil diperbarui.`);
   };
 
@@ -2130,6 +2279,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const trans = budidayaTransactions.find(t => t.id === id);
     if (trans) {
       setBudidayaTransactions(prev => prev.filter(t => t.id !== id));
+      removeDocument(COLLECTIONS.BUDIDAYA_TRANSACTIONS, id);
       addNotification(`Catatan transaksi budidaya berhasil dihapus.`);
     }
   };
@@ -2142,11 +2292,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString()
     };
     setSecretariatRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.SECRETARIAT_RECORDS, newRecord);
     addNotification(`Dokumen Kesekretariatan berhasil didaftarkan: ${newRecord.docNumber}`);
   };
 
   const updateSecretariatRecord = (updatedRecord: SecretariatRecord) => {
     setSecretariatRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    saveDocument(COLLECTIONS.SECRETARIAT_RECORDS, updatedRecord);
     addNotification(`Dokumen Kesekretariatan ${updatedRecord.docNumber} berhasil diperbarui.`);
   };
 
@@ -2154,6 +2306,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = secretariatRecords.find(r => r.id === id);
     if (rec) {
       setSecretariatRecords(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.SECRETARIAT_RECORDS, id);
       addNotification(`Dokumen Kesekretariatan ${rec.docNumber} berhasil dihapus.`);
     }
   };
@@ -2166,6 +2319,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       uploadedAt: new Date().toISOString()
     };
     setSecretariatRecaps(prev => [newRecap, ...prev]);
+    saveDocument(COLLECTIONS.SECRETARIAT_RECAPS, newRecap);
     addNotification(`Berkas Rekapan Bulanan berhasil diunggah: ${newRecap.fileName}`);
   };
 
@@ -2173,6 +2327,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = secretariatRecaps.find(r => r.id === id);
     if (rec) {
       setSecretariatRecaps(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.SECRETARIAT_RECAPS, id);
       addNotification(`Berkas Rekapan Bulanan ${rec.fileName} berhasil dihapus.`);
     }
   };
@@ -2185,11 +2340,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString()
     };
     setPakanAlamiRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.PAKAN_ALAMI_RECORDS, newRecord);
     addNotification(`Catatan Pakan Alami (${newRecord.jenisPakan}) berhasil disimpan.`);
   };
 
   const updatePakanAlamiRecord = (updatedRecord: PakanAlamiRecord) => {
     setPakanAlamiRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    saveDocument(COLLECTIONS.PAKAN_ALAMI_RECORDS, updatedRecord);
     addNotification(`Catatan Pakan Alami (${updatedRecord.jenisPakan}) berhasil diperbarui.`);
   };
 
@@ -2197,6 +2354,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = pakanAlamiRecords.find(r => r.id === id);
     if (rec) {
       setPakanAlamiRecords(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.PAKAN_ALAMI_RECORDS, id);
       addNotification(`Catatan Pakan Alami (${rec.jenisPakan}) berhasil dihapus.`);
     }
   };
@@ -2209,11 +2367,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString()
     };
     setPakanBuatanRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.PAKAN_BUATAN_RECORDS, newRecord);
     addNotification(`Catatan Pakan Buatan (${newRecord.jenisPakan}) berhasil disimpan.`);
   };
 
   const updatePakanBuatanRecord = (updatedRecord: PakanBuatanRecord) => {
     setPakanBuatanRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    saveDocument(COLLECTIONS.PAKAN_BUATAN_RECORDS, updatedRecord);
     addNotification(`Catatan Pakan Buatan (${updatedRecord.jenisPakan}) berhasil diperbarui.`);
   };
 
@@ -2221,6 +2381,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = pakanBuatanRecords.find(r => r.id === id);
     if (rec) {
       setPakanBuatanRecords(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.PAKAN_BUATAN_RECORDS, id);
       addNotification(`Catatan Pakan Buatan (${rec.jenisPakan}) berhasil dihapus.`);
     }
   };
@@ -2233,11 +2394,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString(),
     };
     setSpjSubKegiatanRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.SPJ_SUB_KEGIATAN, newRecord);
     addNotification(`Dokumen SPJ Sub-Kegiatan (${newRecord.nomorSpj}) berhasil ditambahkan.`);
   };
 
   const updateSpjSubKegiatanRecord = (updatedRecord: SpjSubKegiatanRecord) => {
     setSpjSubKegiatanRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    saveDocument(COLLECTIONS.SPJ_SUB_KEGIATAN, updatedRecord);
     addNotification(`Dokumen SPJ Sub-Kegiatan (${updatedRecord.nomorSpj}) berhasil diperbarui.`);
   };
 
@@ -2245,6 +2408,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = spjSubKegiatanRecords.find(r => r.id === id);
     if (rec) {
       setSpjSubKegiatanRecords(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.SPJ_SUB_KEGIATAN, id);
       addNotification(`Dokumen SPJ Sub-Kegiatan (${rec.nomorSpj}) berhasil dihapus.`);
     }
   };
@@ -2257,11 +2421,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString()
     };
     setSopRecords(prev => [newRecord, ...prev]);
+    saveDocument(COLLECTIONS.SOP_RECORDS, newRecord);
     addNotification(`Catatan SOP (${newRecord.title}) berhasil ditambahkan.`);
   };
 
   const updateSopRecord = (updatedRecord: SopRecord) => {
     setSopRecords(prev => prev.map(r => r.id === updatedRecord.id ? updatedRecord : r));
+    saveDocument(COLLECTIONS.SOP_RECORDS, updatedRecord);
     addNotification(`Catatan SOP (${updatedRecord.title}) berhasil diperbarui.`);
   };
 
@@ -2269,6 +2435,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const rec = sopRecords.find(r => r.id === id);
     if (rec) {
       setSopRecords(prev => prev.filter(r => r.id !== id));
+      removeDocument(COLLECTIONS.SOP_RECORDS, id);
       addNotification(`Catatan SOP (${rec.title}) berhasil dihapus.`);
     }
   };
@@ -2280,11 +2447,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `prod-${Date.now()}`,
     };
     setProductionRecords(prev => [newProd, ...prev]);
+    saveDocument(COLLECTIONS.PRODUCTION_RECORDS, newProd);
     addNotification(`Catatan Produksi kolam ${newProd.poolId} ditambahkan.`);
   };
 
   const updateProductionRecord = (updatedProd: ProductionRecord) => {
     setProductionRecords(prev => prev.map(p => p.id === updatedProd.id ? updatedProd : p));
+    saveDocument(COLLECTIONS.PRODUCTION_RECORDS, updatedProd);
     addNotification(`Catatan Produksi kolam ${updatedProd.poolId} diperbarui.`);
   };
 
@@ -2292,6 +2461,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const prod = productionRecords.find(p => p.id === id);
     if (prod) {
       setProductionRecords(prev => prev.filter(p => p.id !== id));
+      removeDocument(COLLECTIONS.PRODUCTION_RECORDS, id);
       addNotification(`Catatan Produksi kolam ${prod.poolId} dihapus.`);
     }
   };
@@ -2303,11 +2473,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `emp-${Date.now()}`,
     };
     setEmployees(prev => [...prev, newEmp]);
+    saveDocument(COLLECTIONS.EMPLOYEES, newEmp);
     addNotification(`Karyawan baru ditambahkan: ${newEmp.name}`);
   };
 
   const updateEmployee = (updatedEmp: Employee) => {
     setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
+    saveDocument(COLLECTIONS.EMPLOYEES, updatedEmp);
     addNotification(`Data karyawan ${updatedEmp.name} diperbarui.`);
   };
 
@@ -2315,6 +2487,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const emp = employees.find(e => e.id === id);
     if (emp) {
       setEmployees(prev => prev.filter(e => e.id !== id));
+      removeDocument(COLLECTIONS.EMPLOYEES, id);
       addNotification(`Karyawan ${emp.name} dinonaktifkan/dihapus.`);
     }
   };
@@ -2328,6 +2501,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsLoggedIn,
         darkMode,
         setDarkMode,
+        isFirebaseReady,
         seeds,
         addSeed,
         updateSeed,

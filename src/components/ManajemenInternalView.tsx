@@ -424,6 +424,17 @@ export const ManajemenInternalView: React.FC = () => {
   const [filterSopCategory, setFilterSopCategory] = useState<string>('Semua');
   const [searchSopText, setSearchSopText] = useState<string>('');
 
+  // SOP Print States
+  const [showSopPrintModal, setShowSopPrintModal] = useState(false);
+  const [selectedSopForPrint, setSelectedSopForPrint] = useState<SopRecord | null>(null);
+  const [sopPrintCategoryFilter, setSopPrintCategoryFilter] = useState<string>('Semua');
+
+  // Pakan Alami & Buatan Print States
+  const [showPakanAlamiPrintModal, setShowPakanAlamiPrintModal] = useState(false);
+  const [selectedPakanAlamiForPrint, setSelectedPakanAlamiForPrint] = useState<PakanAlamiRecord | null>(null);
+  const [showPakanBuatanPrintModal, setShowPakanBuatanPrintModal] = useState(false);
+  const [selectedPakanBuatanForPrint, setSelectedPakanBuatanForPrint] = useState<PakanBuatanRecord | null>(null);
+
   const handleOpenSopModal = (record: SopRecord | null = null, defaultCat: SopCategory = 'Pembenihan') => {
     if (record) {
       setSelectedSopForEdit(record);
@@ -632,7 +643,7 @@ export const ManajemenInternalView: React.FC = () => {
         <td style="padding: 6px; font-weight: bold;">${rec.tanggalPencatatan}</td>
         <td style="padding: 6px; font-weight: bold; color: #1e40af;">${rec.jenisPakan}</td>
         <td style="padding: 6px;">${rec.jadwalPemberian || '-'}</td>
-        <td style="padding: 6px; font-weight: bold; text-align: center;">${rec.takaranDosis || '-'}</td>
+        <td style="padding: 6px; font-weight: bold; text-align: center;">${rec.takaranPakan || '-'}</td>
         <td style="padding: 6px;">${rec.bahanUtama || '-'}</td>
         <td style="padding: 6px;">${rec.catatan || '-'}</td>
       </tr>
@@ -3964,7 +3975,8 @@ ${singleRecord.standardProcedure}
                         
                         return matchesSearch && matchesJenis;
                       });
-                      handlePrintPakanAlami(filteredPakanAlami);
+                      setSelectedPakanAlamiForPrint(null);
+                      setShowPakanAlamiPrintModal(true);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-xs transition-all cursor-pointer"
                   >
@@ -4038,7 +4050,10 @@ ${singleRecord.standardProcedure}
                           </div>
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => handlePrintPakanAlami([rec])}
+                              onClick={() => {
+                                setSelectedPakanAlamiForPrint(rec);
+                                setShowPakanAlamiPrintModal(true);
+                              }}
                               className="p-1 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-all cursor-pointer"
                               title="Cetak Catatan Ini"
                             >
@@ -4144,14 +4159,38 @@ ${singleRecord.standardProcedure}
                   </div>
                 </div>
 
-                <button
-                  id="btn-add-pakan-buatan"
-                  onClick={() => handleOpenPakanBuatanModal()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700 shadow-md transition-all self-end cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Tambah Catatan Pakan Buatan</span>
-                </button>
+                <div className="flex items-center gap-2 self-end">
+                  <button
+                    id="btn-print-pakan-buatan"
+                    onClick={() => {
+                      const filteredPakanBuatan = pakanBuatanRecords.filter(rec => {
+                        const matchesSearch = 
+                          rec.jenisPakan.toLowerCase().includes(searchPbText.toLowerCase()) ||
+                          rec.bahanUtama.toLowerCase().includes(searchPbText.toLowerCase()) ||
+                          rec.jadwalPemberian.toLowerCase().includes(searchPbText.toLowerCase()) ||
+                          (rec.catatan && rec.catatan.toLowerCase().includes(searchPbText.toLowerCase()));
+                        
+                        const matchesJenis = filterPbJenis === 'Semua' || rec.jenisPakan.toLowerCase() === filterPbJenis.toLowerCase();
+                        
+                        return matchesSearch && matchesJenis;
+                      });
+                      setSelectedPakanBuatanForPrint(null);
+                      setShowPakanBuatanPrintModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 px-3.5 py-2 font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 shadow-xs transition-all cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>Cetak Laporan</span>
+                  </button>
+                  <button
+                    id="btn-add-pakan-buatan"
+                    onClick={() => handleOpenPakanBuatanModal()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700 shadow-md transition-all cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Tambah Catatan Pakan Buatan</span>
+                  </button>
+                </div>
               </div>
 
               {/* Records Grid */}
@@ -4209,6 +4248,16 @@ ${singleRecord.standardProcedure}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                setSelectedPakanBuatanForPrint(rec);
+                                setShowPakanBuatanPrintModal(true);
+                              }}
+                              className="p-1 rounded-md text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-all cursor-pointer"
+                              title="Cetak Catatan Ini"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => handleOpenPakanBuatanModal(rec)}
                               className="p-1 rounded-md text-slate-400 hover:text-blue-500 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all cursor-pointer"
@@ -4364,7 +4413,7 @@ ${singleRecord.standardProcedure}
               </div>
 
               {/* Filter and Actions Bar */}
-              <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+              <div className="rounded-xl border border-slate-100 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
                 <div className="flex flex-wrap items-center gap-3 flex-1">
                   <div>
                     <label className="block text-[10px] text-slate-400 mb-1 font-bold">Kategori SOP</label>
@@ -4380,7 +4429,7 @@ ${singleRecord.standardProcedure}
                       <option value="Pembuatan Pakan Mandiri">SOP Pembuatan Pakan Mandiri</option>
                     </select>
                   </div>
-                  <div className="flex-1 min-w-[220px]">
+                  <div className="flex-1 min-w-[200px]">
                     <label className="block text-[10px] text-slate-400 mb-1 font-bold">Cari Dokumen SOP</label>
                     <div className="relative">
                       <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
@@ -4396,14 +4445,31 @@ ${singleRecord.standardProcedure}
                   </div>
                 </div>
 
-                {filterSopCategory !== 'Semua' && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="dropdown relative inline-block">
+                    <button
+                      id="btn-print-sop-menu"
+                      onClick={() => {
+                        setSelectedSopForPrint(null);
+                        setSopPrintCategoryFilter(filterSopCategory);
+                        setShowSopPrintModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-xs transition-all cursor-pointer"
+                    >
+                      <Printer className="h-4 w-4" />
+                      <span>Cetak SOP ({filterSopCategory})</span>
+                    </button>
+                  </div>
+
                   <button
-                    onClick={() => setFilterSopCategory('Semua')}
-                    className="text-[11px] text-slate-500 hover:text-emerald-600 font-bold underline cursor-pointer self-end"
+                    id="btn-add-sop-record"
+                    onClick={() => handleOpenSopModal(null, filterSopCategory !== 'Semua' ? filterSopCategory as SopCategory : 'Pembenihan')}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-md transition-all cursor-pointer"
                   >
-                    Tampilkan Semua Kategori
+                    <Plus className="h-4 w-4" />
+                    <span>Tambah SOP Baru</span>
                   </button>
-                )}
+                </div>
               </div>
 
               {/* Records Grid */}
@@ -4496,6 +4562,16 @@ ${singleRecord.standardProcedure}
                             </div>
 
                             <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => {
+                                  setSelectedSopForPrint(rec);
+                                  setShowSopPrintModal(true);
+                                }}
+                                className="p-1.5 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-all cursor-pointer"
+                                title="Cetak Lembar Dokumen SOP Ini"
+                              >
+                                <Printer className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 onClick={() => handleOpenSopModal(rec)}
                                 className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all cursor-pointer"
@@ -8156,6 +8232,822 @@ ${singleRecord.standardProcedure}
                   </tbody>
                 </table>
 
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Cetak / Pratinjau Dokumen SOP (Pembenihan, Pembesaran, Pakan Mandiri) */}
+      {showSopPrintModal && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
+          <div className="flex h-full max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in">
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 gap-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div>
+                <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <Printer className="h-4.5 w-4.5 text-emerald-600" />
+                  Pratinjau Dokumen Standar Operasional Prosedur (SOP)
+                </h3>
+                <p className="text-[10px] text-slate-400">
+                  {selectedSopForPrint 
+                    ? `Dokumen Tunggal: ${selectedSopForPrint.title}` 
+                    : `Katalog Rekap SOP Kategori: ${sopPrintCategoryFilter}`}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!selectedSopForPrint && (
+                  <select
+                    value={sopPrintCategoryFilter}
+                    onChange={(e) => setSopPrintCategoryFilter(e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    <option value="Semua">Semua Kategori SOP</option>
+                    <option value="Pembenihan">SOP Pembenihan</option>
+                    <option value="Pembesaran">SOP Pembesaran</option>
+                    <option value="Pembuatan Pakan Mandiri">SOP Pembuatan Pakan Mandiri</option>
+                  </select>
+                )}
+
+                {selectedSopForPrint && (
+                  <button
+                    onClick={() => setSelectedSopForPrint(null)}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                  >
+                    Lihat Rekap SOP
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    const printArea = document.getElementById("print-sop-area");
+                    if (printArea) {
+                      const printContent = printArea.innerHTML;
+                      const style = `<style>
+                        body { background: white; color: #0f172a; font-family: Arial, sans-serif; padding: 25px; font-size: 11px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+                        th { background-color: #f1f5f9; font-weight: bold; }
+                        .text-right { text-align: right; }
+                        .text-center { text-align: center; }
+                        .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+                        .kop-surat h2 { margin: 0; font-size: 15px; }
+                        .kop-surat h3 { margin: 2px 0; font-size: 13px; }
+                        .kop-surat p { margin: 2px 0; font-size: 10px; color: #475569; }
+                        .sop-box { border: 2px solid #0f172a; margin-bottom: 15px; }
+                        .section-title { font-weight: bold; text-transform: uppercase; font-size: 11px; background-color: #f1f5f9; padding: 5px 8px; border: 1px solid #0f172a; margin-top: 12px; margin-bottom: 6px; }
+                        .proc-text { border: 1px solid #cbd5e1; padding: 10px; background-color: #f8fafc; font-family: monospace; font-size: 10.5px; white-space: pre-line; line-height: 1.5; }
+                        .param-text { border: 1px solid #10b981; background-color: #ecfdf5; padding: 8px; font-weight: bold; color: #065f46; margin-bottom: 8px; }
+                        .safety-text { border: 1px solid #f59e0b; background-color: #fffbeb; padding: 8px; color: #92400e; font-style: italic; margin-bottom: 8px; }
+                        .signatures-grid { width: 100%; border: none; margin-top: 35px; }
+                        .signatures-grid td { border: none; width: 50%; }
+                        @media print {
+                          @page { size: ${selectedSopForPrint ? 'A4 portrait' : 'A4 landscape'}; margin: 12mm; }
+                        }
+                      </style>`;
+                      const win = window.open("", "_blank");
+                      if (win) {
+                        win.document.write(`<html><head><title>SOP_UPTD_BBKI_${selectedSopForPrint ? selectedSopForPrint.title.replace(/\\s+/g, '_') : sopPrintCategoryFilter}</title>${style}</head><body>${printContent}</body></html>`);
+                        win.document.close();
+                        win.print();
+                      }
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm cursor-pointer"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Cetak / PDF</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+                    let bodyContent = '';
+
+                    if (selectedSopForPrint) {
+                      bodyContent = `
+                        <div style="border: 2px solid #000; margin-bottom: 20px;">
+                          <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                            <tr>
+                              <td style="border: 1px solid #000; padding: 8px; width: 30%; font-weight: bold; background-color: #f1f5f9;">STANDAR OPERASIONAL PROSEDUR</td>
+                              <td style="border: 1px solid #000; padding: 8px; width: 45%; font-weight: bold; font-size: 13px; text-align: center; text-transform: uppercase;">${selectedSopForPrint.title}</td>
+                              <td style="border: 1px solid #000; padding: 8px; width: 25%;">
+                                <strong>Nomor:</strong> SOP/UPTD-BBKI/2026<br/>
+                                <strong>Tanggal:</strong> ${selectedSopForPrint.revisedDate || todayStr}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="border: 1px solid #000; padding: 8px; font-weight: bold; background-color: #f1f5f9;">KATEGORI &amp; LOKASI</td>
+                              <td style="border: 1px solid #000; padding: 8px;">
+                                <strong>Kategori:</strong> ${selectedSopForPrint.category}<br/>
+                                <strong>Unit/Lokasi:</strong> ${selectedSopForPrint.targetStage || '-'}
+                              </td>
+                              <td style="border: 1px solid #000; padding: 8px;">
+                                <strong>Komoditas:</strong> ${selectedSopForPrint.commodityOrType || '-'}
+                              </td>
+                            </tr>
+                          </table>
+                        </div>
+
+                        <h4 style="font-size: 12px; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; padding: 6px; border: 1px solid #000;">I. PROSEDUR OPERASIONAL STANDAR (URUTAN KERJA)</h4>
+                        <div style="border: 1px solid #cbd5e1; padding: 12px; font-family: monospace; font-size: 11px; white-space: pre-line; background-color: #f8fafc;">
+                          ${selectedSopForPrint.standardProcedure}
+                        </div>
+
+                        ${selectedSopForPrint.parameterStandards ? `
+                          <h4 style="font-size: 12px; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; padding: 6px; border: 1px solid #000; margin-top: 15px;">II. STANDAR KRITERIA &amp; PARAMETER KUNCI</h4>
+                          <div style="border: 1px solid #10b981; padding: 10px; font-weight: bold; color: #065f46; background-color: #ecfdf5;">
+                            ${selectedSopForPrint.parameterStandards}
+                          </div>
+                        ` : ''}
+
+                        ${selectedSopForPrint.safetyNotes ? `
+                          <h4 style="font-size: 12px; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; padding: 6px; border: 1px solid #000; margin-top: 15px;">III. CATATAN KESELAMATAN &amp; KESEHATAN KERJA (K3) / SANITASI</h4>
+                          <div style="border: 1px solid #f59e0b; padding: 10px; color: #92400e; font-style: italic; background-color: #fffbeb;">
+                            ⚠️ ${selectedSopForPrint.safetyNotes}
+                          </div>
+                        ` : ''}
+
+                        <table style="width: 100%; margin-top: 40px; border: none;">
+                          <tr>
+                            <td style="width: 50%; border: none; text-align: left;">
+                              Disusun Oleh,<br/>
+                              <strong>Penyusun / Teknisi Operasional</strong>
+                              <br/><br/><br/><br/>
+                              <u><strong>${selectedSopForPrint.preparedBy || currentUser.name}</strong></u>
+                            </td>
+                            <td style="width: 50%; border: none; text-align: right;">
+                              Kotabaru, ${selectedSopForPrint.revisedDate || todayStr}<br/>
+                              Disetujui Oleh,<br/>
+                              <strong>Kepala UPTD. BBKI Kotabaru</strong>
+                              <br/><br/><br/><br/>
+                              <u><strong>${selectedSopForPrint.approvedBy || 'Susi Aengraini, S.Pi, M.Pi'}</strong></u>
+                            </td>
+                          </tr>
+                        </table>
+                      `;
+                    } else {
+                      const filteredList = sopRecords.filter(s => sopPrintCategoryFilter === 'Semua' || s.category === sopPrintCategoryFilter);
+                      const rows = filteredList.map((s, i) => `
+                        <tr>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${i + 1}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold; color: #047857;">${s.category}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">${s.title}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.commodityOrType || '-'} / ${s.targetStage || '-'}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px; white-space: pre-line; font-size: 10px;">${s.standardProcedure}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px;">${s.parameterStandards || '-'}</td>
+                          <td style="border: 1px solid #cbd5e1; padding: 6px; text-align: center;">${s.revisedDate || '-'}</td>
+                        </tr>
+                      `).join('');
+
+                      bodyContent = `
+                        <h4 style="text-align: center; text-transform: uppercase; margin-bottom: 15px; font-size: 12px; font-weight: bold;">KATALOG STANDAR OPERASIONAL PROSEDUR (${sopPrintCategoryFilter})</h4>
+                        <table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px;">
+                          <thead>
+                            <tr style="background-color: #f1f5f9; font-weight: bold;">
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 4%;">No</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 14%;">Kategori</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 20%;">Judul SOP</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 14%;">Komoditas/Unit</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 30%;">Prosedur Operasional Standar</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 10%;">Parameter Kunci</th>
+                              <th style="border: 1px solid #cbd5e1; padding: 6px; width: 8%;">Tanggal</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${rows}
+                          </tbody>
+                        </table>
+                        <table style="width: 100%; margin-top: 40px; border: none;">
+                          <tr>
+                            <td style="width: 50%; border: none; text-align: left;">
+                              Mengetahui,<br/>
+                              <strong>Kepala UPTD. BBKI Kotabaru</strong>
+                              <br/><br/><br/><br/>
+                              <u><strong>Susi Aengraini, S.Pi, M.Pi</strong></u>
+                            </td>
+                            <td style="width: 50%; border: none; text-align: right;">
+                              Kotabaru, ${todayStr}<br/>
+                              <strong>Tim Penyusun SOP UPTD</strong>
+                              <br/><br/><br/><br/>
+                              <u><strong>${currentUser.name}</strong></u>
+                            </td>
+                          </tr>
+                        </table>
+                      `;
+                    }
+
+                    const htmlContent = `
+                      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                      <head><title>SOP Dokumen UPTD BBKI</title></head>
+                      <body style="font-family: Arial, sans-serif; padding: 30px; font-size: 11px; color: #1e293b;">
+                        <div style="text-align: center; border-bottom: 3px double black; padding-bottom: 10px; margin-bottom: 20px;">
+                          <h2 style="margin: 0; text-transform: uppercase; font-size: 15px;">Pemerintah Kabupaten Kotabaru</h2>
+                          <h2 style="margin: 2px 0; text-transform: uppercase; font-size: 14px;">Dinas Perikanan</h2>
+                          <h3 style="margin: 2px 0; text-transform: uppercase; font-size: 13px; font-weight: bold;">UPTD. Balai Benih Kesehatan Ikan</h3>
+                          <p style="margin: 2px 0; font-size: 10px; color: #475569;">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+                        </div>
+                        ${bodyContent}
+                      </body>
+                      </html>
+                    `;
+                    const blob = new Blob(['\ufeff' + htmlContent], { type: 'application/msword;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", url);
+                    link.setAttribute("download", `SOP_BBKI_${selectedSopForPrint ? selectedSopForPrint.title.replace(/\\s+/g, '_') : sopPrintCategoryFilter}_${new Date().toISOString().slice(0,10)}.doc`);
+                    link.style.visibility = 'hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 shadow-sm cursor-pointer"
+                >
+                  <FileText className="h-4 w-4" />
+                  <span>Ekspor Word (.doc)</span>
+                </button>
+
+                <button
+                  onClick={() => setShowSopPrintModal(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 cursor-pointer"
+                >
+                  <span>Tutup</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Document Area */}
+            <div className="overflow-y-auto flex-1 p-6 sm:p-8 bg-slate-100 dark:bg-slate-900/40">
+              <div id="print-sop-area" className="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-8 text-black shadow-lg">
+                
+                {/* Official Kop Surat */}
+                <div className="text-center border-b-4 border-double border-slate-900 pb-4 mb-6">
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight">Pemerintah Kabupaten Kotabaru</h2>
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight mt-0.5">Dinas Perikanan</h2>
+                  <h3 className="text-[12px] font-black uppercase mt-1 text-emerald-700">UPTD. Balai Benih Kesehatan Ikan</h3>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-medium italic">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+                </div>
+
+                {selectedSopForPrint ? (
+                  /* SINGLE SOP RECORD OFFICIAL SHEET */
+                  <div>
+                    <div className="border-2 border-slate-900 mb-5">
+                      <table className="w-full text-[11px] border-collapse">
+                        <tbody>
+                          <tr className="border-b border-slate-900">
+                            <td className="w-1/4 p-2.5 font-bold bg-slate-100 border-r border-slate-900 text-[10px]">
+                              STANDAR OPERASIONAL PROSEDUR
+                            </td>
+                            <td className="w-2/4 p-2.5 font-black text-center text-xs uppercase border-r border-slate-900 leading-snug">
+                              {selectedSopForPrint.title}
+                            </td>
+                            <td className="w-1/4 p-2 text-[9px] leading-relaxed">
+                              <strong>No. Dok:</strong> SOP/UPTD-BBKI/2026<br/>
+                              <strong>Tgl Efektif:</strong> {selectedSopForPrint.revisedDate || new Date().toISOString().slice(0,10)}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="p-2 font-bold bg-slate-100 border-r border-slate-900 text-[10px]">
+                              KATEGORI &amp; UNIT
+                            </td>
+                            <td className="p-2 border-r border-slate-900 text-[10px]">
+                              <span className="font-bold text-emerald-700">[{selectedSopForPrint.category}]</span> — Lokasi: {selectedSopForPrint.targetStage || '-'}
+                            </td>
+                            <td className="p-2 text-[10px]">
+                              <strong>Komoditas:</strong> {selectedSopForPrint.commodityOrType || '-'}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="text-[11px] font-black uppercase bg-slate-100 p-2 border border-slate-900 mb-2 mt-4">
+                      I. Prosedur Operasional Standar (Urutan Kerja / Langkah-langkah)
+                    </div>
+                    <div className="border border-slate-300 p-4 bg-slate-50 font-mono text-[10.5px] leading-relaxed whitespace-pre-line rounded-xs">
+                      {selectedSopForPrint.standardProcedure}
+                    </div>
+
+                    {selectedSopForPrint.parameterStandards && (
+                      <>
+                        <div className="text-[11px] font-black uppercase bg-slate-100 p-2 border border-slate-900 mb-2 mt-4">
+                          II. Standar Kriteria &amp; Parameter Kunci
+                        </div>
+                        <div className="border border-emerald-500/40 p-3 bg-emerald-50 text-emerald-900 font-semibold text-[10.5px] rounded-xs">
+                          {selectedSopForPrint.parameterStandards}
+                        </div>
+                      </>
+                    )}
+
+                    {selectedSopForPrint.safetyNotes && (
+                      <>
+                        <div className="text-[11px] font-black uppercase bg-slate-100 p-2 border border-slate-900 mb-2 mt-4">
+                          III. Catatan K3 &amp; Keselamatan Kerja / Sanitasi Biosecurity
+                        </div>
+                        <div className="border border-amber-500/40 p-3 bg-amber-50 text-amber-900 text-[10.5px] italic rounded-xs">
+                          ⚠️ {selectedSopForPrint.safetyNotes}
+                        </div>
+                      </>
+                    )}
+
+                    {/* Dual Signatures */}
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Disusun Oleh,</p>
+                            <p className="margin-0 font-bold">Penyusun / Teknisi Budidaya</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{selectedSopForPrint.preparedBy || currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">Staf / Teknisi Operasional BBKI</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {selectedSopForPrint.revisedDate || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Disetujui Oleh,</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{selectedSopForPrint.approvedBy || 'Susi Aengraini, S.Pi, M.Pi.'}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">Kepala UPTD Balai Benih &amp; Kesehatan Ikan</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  /* CATALOG REKAP SOP TABLE */
+                  <div>
+                    <div className="text-center mb-6">
+                      <h4 className="text-xs font-black uppercase tracking-wider underline">
+                        Katalog Standar Operasional Prosedur (SOP) Operasional
+                      </h4>
+                      <p className="text-[9px] text-slate-500 mt-1 font-mono">
+                        Kategori: <strong className="text-slate-800">{sopPrintCategoryFilter}</strong> | Tanggal Cetak: {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </p>
+                    </div>
+
+                    <table className="w-full text-[9.5px] border-collapse border border-slate-300">
+                      <thead>
+                        <tr className="bg-slate-100 font-bold text-slate-800">
+                          <th className="border border-slate-300 p-2 text-center w-8">No</th>
+                          <th className="border border-slate-300 p-2 w-28">Kategori</th>
+                          <th className="border border-slate-300 p-2 w-44">Judul Dokumen SOP</th>
+                          <th className="border border-slate-300 p-2 w-28">Komoditas &amp; Unit</th>
+                          <th className="border border-slate-300 p-2">Rincian Prosedur Standar</th>
+                          <th className="border border-slate-300 p-2 w-28">Parameter Mutu</th>
+                          <th className="border border-slate-300 p-2 text-center w-16">Efektif</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sopRecords
+                          .filter(s => sopPrintCategoryFilter === 'Semua' || s.category === sopPrintCategoryFilter)
+                          .map((s, idx) => (
+                            <tr key={s.id} className="hover:bg-slate-50">
+                              <td className="border border-slate-300 p-2 text-center">{idx + 1}</td>
+                              <td className="border border-slate-300 p-2 font-bold text-emerald-800">{s.category}</td>
+                              <td className="border border-slate-300 p-2 font-bold">{s.title}</td>
+                              <td className="border border-slate-300 p-2 text-slate-600">{s.commodityOrType || '-'} / {s.targetStage || '-'}</td>
+                              <td className="border border-slate-300 p-2 whitespace-pre-line leading-relaxed font-mono text-[9px]">{s.standardProcedure}</td>
+                              <td className="border border-slate-300 p-2 text-emerald-700 font-semibold">{s.parameterStandards || '-'}</td>
+                              <td className="border border-slate-300 p-2 text-center font-mono">{s.revisedDate || '-'}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+
+                    {/* Dual Signatures for Rekap */}
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Mengetahui,</p>
+                            <p className="margin-0 font-bold">Kepala UPTD. BBKI Kotabaru</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">Susi Aengraini, S.Pi, M.Pi.</p>
+                            <p className="margin-0 text-slate-500 font-mono text-[8px]">NIP. 197605042011012003</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Tim Penyusun SOP</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">{currentUser.role || 'Staf Pelaksana BBKI'}</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Cetak / Pratinjau Catatan Pakan Alami */}
+      {showPakanAlamiPrintModal && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
+          <div className="flex h-full max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/50 dark:bg-slate-900/50">
+              <div>
+                <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <Printer className="h-4.5 w-4.5 text-emerald-600" />
+                  Pratinjau Laporan Catatan Pakan Alami
+                </h3>
+                <p className="text-[10px] text-slate-400">
+                  {selectedPakanAlamiForPrint ? `Dokumen Lembar Catatan: ${selectedPakanAlamiForPrint.jenisPakan}` : 'Rekapitulasi Catatan Kultur & Pemberian Pakan Alami'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {selectedPakanAlamiForPrint && (
+                  <button
+                    onClick={() => setSelectedPakanAlamiForPrint(null)}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                  >
+                    Lihat Rekap Tabel
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    const printArea = document.getElementById("print-pakan-alami-area");
+                    if (printArea) {
+                      const printContent = printArea.innerHTML;
+                      const style = `<style>
+                        body { background: white; color: #0f172a; font-family: Arial, sans-serif; padding: 25px; font-size: 11px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+                        th { background-color: #f1f5f9; font-weight: bold; }
+                        .text-right { text-align: right; }
+                        .text-center { text-align: center; }
+                        .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+                        .kop-surat h2 { margin: 0; font-size: 15px; }
+                        .kop-surat h3 { margin: 2px 0; font-size: 13px; }
+                        .kop-surat p { margin: 2px 0; font-size: 10px; color: #475569; }
+                        @media print {
+                          @page { size: ${selectedPakanAlamiForPrint ? 'A4 portrait' : 'A4 landscape'}; margin: 12mm; }
+                        }
+                      </style>`;
+                      const win = window.open("", "_blank");
+                      if (win) {
+                        win.document.write(`<html><head><title>Catatan_Pakan_Alami_BBKI</title>${style}</head><body>${printContent}</body></html>`);
+                        win.document.close();
+                        win.print();
+                      }
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-sm cursor-pointer"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Cetak / PDF</span>
+                </button>
+
+                <button
+                  onClick={() => setShowPakanAlamiPrintModal(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 cursor-pointer"
+                >
+                  <span>Tutup</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-6 sm:p-8 bg-slate-100 dark:bg-slate-900/40">
+              <div id="print-pakan-alami-area" className="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-8 text-black shadow-lg">
+                <div className="text-center border-b-4 border-double border-slate-900 pb-4 mb-6">
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight">Pemerintah Kabupaten Kotabaru</h2>
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight mt-0.5">Dinas Perikanan</h2>
+                  <h3 className="text-[12px] font-black uppercase mt-1 text-emerald-700">UPTD. Balai Benih Kesehatan Ikan</h3>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-medium italic">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+                </div>
+
+                {selectedPakanAlamiForPrint ? (
+                  <div>
+                    <div className="text-center mb-6">
+                      <h4 className="text-xs font-black uppercase tracking-wider underline">
+                        Lembar Pencatatan Kultur &amp; Aplikasi Pakan Alami
+                      </h4>
+                      <p className="text-[9px] text-slate-500 mt-1 font-mono">
+                        ID Record: PA-{selectedPakanAlamiForPrint.id} | Tanggal Input: {selectedPakanAlamiForPrint.tanggalPencatatan}
+                      </p>
+                    </div>
+
+                    <table className="w-full text-[11px] border-collapse border border-slate-300 mb-6">
+                      <tbody>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 w-1/3 border border-slate-300">Jenis Pakan Alami</td>
+                          <td className="p-2.5 font-extrabold text-emerald-700 border border-slate-300">{selectedPakanAlamiForPrint.jenisPakan}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Jadwal Pemberian</td>
+                          <td className="p-2.5 border border-slate-300">{selectedPakanAlamiForPrint.jadwalPemberian || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Takaran / Kepadatan (/Liter)</td>
+                          <td className="p-2.5 font-mono font-bold text-emerald-800 border border-slate-300">{selectedPakanAlamiForPrint.takaranPerLiter || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Bahan Utama / Pupuk Nutrisi</td>
+                          <td className="p-2.5 border border-slate-300 leading-relaxed">{selectedPakanAlamiForPrint.bahanUtama || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Wadah &amp; Kultur Masal</td>
+                          <td className="p-2.5 border border-slate-300">{selectedPakanAlamiForPrint.kulturMasal || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Catatan &amp; Parameter Kualitas</td>
+                          <td className="p-2.5 border border-slate-300 italic text-slate-700">{selectedPakanAlamiForPrint.catatan || '-'}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Mengetahui,</p>
+                            <p className="margin-0 font-bold">Kepala UPTD. BBKI Kotabaru</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">Susi Aengraini, S.Pi, M.Pi.</p>
+                            <p className="margin-0 text-slate-500 font-mono text-[8px]">NIP. 197605042011012003</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Teknisi Pakan Alami</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">{currentUser.role || 'Staf Hatchery BBKI'}</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-center mb-6">
+                      <h4 className="text-xs font-black uppercase tracking-wider underline">
+                        Laporan Rekapitulasi Catatan Pakan Alami
+                      </h4>
+                      <p className="text-[9px] text-slate-500 mt-1 font-mono">
+                        Filter: {filterPaJenis} | Total: {pakanAlamiRecords.filter(r => filterPaJenis === 'Semua' || r.jenisPakan.toLowerCase() === filterPaJenis.toLowerCase()).length} Dokumen
+                      </p>
+                    </div>
+
+                    <table className="w-full text-[9.5px] border-collapse border border-slate-300">
+                      <thead>
+                        <tr className="bg-slate-100 font-bold text-slate-800">
+                          <th className="border border-slate-300 p-2 text-center w-8">No</th>
+                          <th className="border border-slate-300 p-2 w-20">Tanggal</th>
+                          <th className="border border-slate-300 p-2 w-28">Jenis Pakan Alami</th>
+                          <th className="border border-slate-300 p-2 w-24">Jadwal Pemberian</th>
+                          <th className="border border-slate-300 p-2 w-24 text-center">Takaran (/Liter)</th>
+                          <th className="border border-slate-300 p-2">Bahan Utama / Nutrisi</th>
+                          <th className="border border-slate-300 p-2 w-28">Kultur Masal</th>
+                          <th className="border border-slate-300 p-2 w-28">Catatan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pakanAlamiRecords
+                          .filter(r => filterPaJenis === 'Semua' || r.jenisPakan.toLowerCase() === filterPaJenis.toLowerCase())
+                          .map((r, idx) => (
+                            <tr key={r.id} className="hover:bg-slate-50">
+                              <td className="border border-slate-300 p-2 text-center">{idx + 1}</td>
+                              <td className="border border-slate-300 p-2 font-mono">{r.tanggalPencatatan}</td>
+                              <td className="border border-slate-300 p-2 font-bold text-emerald-800">{r.jenisPakan}</td>
+                              <td className="border border-slate-300 p-2">{r.jadwalPemberian || '-'}</td>
+                              <td className="border border-slate-300 p-2 text-center font-bold">{r.takaranPerLiter || '-'}</td>
+                              <td className="border border-slate-300 p-2 leading-relaxed">{r.bahanUtama || '-'}</td>
+                              <td className="border border-slate-300 p-2">{r.kulturMasal || '-'}</td>
+                              <td className="border border-slate-300 p-2 italic text-slate-600">{r.catatan || '-'}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Mengetahui,</p>
+                            <p className="margin-0 font-bold">Kepala UPTD. BBKI Kotabaru</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">Susi Aengraini, S.Pi, M.Pi.</p>
+                            <p className="margin-0 text-slate-500 font-mono text-[8px]">NIP. 197605042011012003</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Petugas / Teknisi Pakan Alami</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">{currentUser.role || 'Staf Hatchery BBKI'}</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Cetak / Pratinjau Catatan Pakan Buatan */}
+      {showPakanBuatanPrintModal && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
+          <div className="flex h-full max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 overflow-hidden animate-fade-in">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/50 dark:bg-slate-900/50">
+              <div>
+                <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <Printer className="h-4.5 w-4.5 text-indigo-600" />
+                  Pratinjau Laporan Catatan Pakan Buatan
+                </h3>
+                <p className="text-[10px] text-slate-400">
+                  {selectedPakanBuatanForPrint ? `Dokumen Lembar Catatan: ${selectedPakanBuatanForPrint.jenisPakan}` : 'Rekapitulasi Formulasi & Aplikasi Pakan Buatan'}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {selectedPakanBuatanForPrint && (
+                  <button
+                    onClick={() => setSelectedPakanBuatanForPrint(null)}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                  >
+                    Lihat Rekap Tabel
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    const printArea = document.getElementById("print-pakan-buatan-area");
+                    if (printArea) {
+                      const printContent = printArea.innerHTML;
+                      const style = `<style>
+                        body { background: white; color: #0f172a; font-family: Arial, sans-serif; padding: 25px; font-size: 11px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; }
+                        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+                        th { background-color: #f1f5f9; font-weight: bold; }
+                        .text-right { text-align: right; }
+                        .text-center { text-align: center; }
+                        .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; }
+                        .kop-surat h2 { margin: 0; font-size: 15px; }
+                        .kop-surat h3 { margin: 2px 0; font-size: 13px; }
+                        .kop-surat p { margin: 2px 0; font-size: 10px; color: #475569; }
+                        @media print {
+                          @page { size: ${selectedPakanBuatanForPrint ? 'A4 portrait' : 'A4 landscape'}; margin: 12mm; }
+                        }
+                      </style>`;
+                      const win = window.open("", "_blank");
+                      if (win) {
+                        win.document.write(`<html><head><title>Catatan_Pakan_Buatan_BBKI</title>${style}</head><body>${printContent}</body></html>`);
+                        win.document.close();
+                        win.print();
+                      }
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 shadow-sm cursor-pointer"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Cetak / PDF</span>
+                </button>
+
+                <button
+                  onClick={() => setShowPakanBuatanPrintModal(false)}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 cursor-pointer"
+                >
+                  <span>Tutup</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto flex-1 p-6 sm:p-8 bg-slate-100 dark:bg-slate-900/40">
+              <div id="print-pakan-buatan-area" className="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-8 text-black shadow-lg">
+                <div className="text-center border-b-4 border-double border-slate-900 pb-4 mb-6">
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight">Pemerintah Kabupaten Kotabaru</h2>
+                  <h2 className="text-sm font-black uppercase tracking-wide leading-tight mt-0.5">Dinas Perikanan</h2>
+                  <h3 className="text-[12px] font-black uppercase mt-1 text-indigo-700">UPTD. Balai Benih Kesehatan Ikan</h3>
+                  <p className="text-[10px] text-slate-500 mt-1.5 font-medium italic">Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru Kalsel</p>
+                </div>
+
+                {selectedPakanBuatanForPrint ? (
+                  <div>
+                    <div className="text-center mb-6">
+                      <h4 className="text-xs font-black uppercase tracking-wider underline">
+                        Lembar Pencatatan Formulasi &amp; Pemberian Pakan Buatan
+                      </h4>
+                      <p className="text-[9px] text-slate-500 mt-1 font-mono">
+                        ID Record: PB-{selectedPakanBuatanForPrint.id} | Tanggal: {selectedPakanBuatanForPrint.tanggalPencatatan}
+                      </p>
+                    </div>
+
+                    <table className="w-full text-[11px] border-collapse border border-slate-300 mb-6">
+                      <tbody>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 w-1/3 border border-slate-300">Jenis / Peruntukan Pakan</td>
+                          <td className="p-2.5 font-extrabold text-indigo-700 border border-slate-300">{selectedPakanBuatanForPrint.jenisPakan}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Jadwal Pemberian Harian</td>
+                          <td className="p-2.5 border border-slate-300">{selectedPakanBuatanForPrint.jadwalPemberian || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Takaran / Dosis Pakan</td>
+                          <td className="p-2.5 font-mono font-bold text-indigo-800 border border-slate-300">{selectedPakanBuatanForPrint.takaranPakan || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Bahan Baku &amp; Formulasi</td>
+                          <td className="p-2.5 border border-slate-300 leading-relaxed">{selectedPakanBuatanForPrint.bahanUtama || '-'}</td>
+                        </tr>
+                        <tr>
+                          <td className="p-2.5 font-bold bg-slate-100 border border-slate-300">Catatan &amp; Parameter Mutu</td>
+                          <td className="p-2.5 border border-slate-300 italic text-slate-700">{selectedPakanBuatanForPrint.catatan || '-'}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Mengetahui,</p>
+                            <p className="margin-0 font-bold">Kepala UPTD. BBKI Kotabaru</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">Susi Aengraini, S.Pi, M.Pi.</p>
+                            <p className="margin-0 text-slate-500 font-mono text-[8px]">NIP. 197605042011012003</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Petugas / Pembuat Pakan</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">{currentUser.role || 'Staf Operasional BBKI'}</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-center mb-6">
+                      <h4 className="text-xs font-black uppercase tracking-wider underline">
+                        Laporan Rekapitulasi Catatan Pakan Buatan
+                      </h4>
+                      <p className="text-[9px] text-slate-500 mt-1 font-mono">
+                        Filter: {filterPbJenis} | Total: {pakanBuatanRecords.filter(r => filterPbJenis === 'Semua' || r.jenisPakan.toLowerCase() === filterPbJenis.toLowerCase()).length} Dokumen
+                      </p>
+                    </div>
+
+                    <table className="w-full text-[9.5px] border-collapse border border-slate-300">
+                      <thead>
+                        <tr className="bg-slate-100 font-bold text-slate-800">
+                          <th className="border border-slate-300 p-2 text-center w-8">No</th>
+                          <th className="border border-slate-300 p-2 w-20">Tanggal</th>
+                          <th className="border border-slate-300 p-2 w-32">Komoditas / Peruntukan</th>
+                          <th className="border border-slate-300 p-2 w-28">Jadwal Pemberian</th>
+                          <th className="border border-slate-300 p-2 w-24 text-center">Takaran / Dosis</th>
+                          <th className="border border-slate-300 p-2">Komposisi Bahan / Formulasi</th>
+                          <th className="border border-slate-300 p-2 w-32">Catatan &amp; Mutu</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pakanBuatanRecords
+                          .filter(r => filterPbJenis === 'Semua' || r.jenisPakan.toLowerCase() === filterPbJenis.toLowerCase())
+                          .map((r, idx) => (
+                            <tr key={r.id} className="hover:bg-slate-50">
+                              <td className="border border-slate-300 p-2 text-center">{idx + 1}</td>
+                              <td className="border border-slate-300 p-2 font-mono">{r.tanggalPencatatan}</td>
+                              <td className="border border-slate-300 p-2 font-bold text-indigo-800">{r.jenisPakan}</td>
+                              <td className="border border-slate-300 p-2">{r.jadwalPemberian || '-'}</td>
+                              <td className="border border-slate-300 p-2 text-center font-bold font-mono">{r.takaranPakan || '-'}</td>
+                              <td className="border border-slate-300 p-2 leading-relaxed">{r.bahanUtama || '-'}</td>
+                              <td className="border border-slate-300 p-2 italic text-slate-600">{r.catatan || '-'}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+
+                    <table className="w-full mt-10 border-0 text-[10px]">
+                      <tbody>
+                        <tr className="border-0">
+                          <td className="border-0 p-0 text-left align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Mengetahui,</p>
+                            <p className="margin-0 font-bold">Kepala UPTD. BBKI Kotabaru</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">Susi Aengraini, S.Pi, M.Pi.</p>
+                            <p className="margin-0 text-slate-500 font-mono text-[8px]">NIP. 197605042011012003</p>
+                          </td>
+                          <td className="border-0 p-0 text-right align-top w-1/2">
+                            <p className="margin-0 mb-12 text-slate-600">Kotabaru, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                            <p className="margin-0 font-bold">Petugas / Pembuat Pakan</p>
+                            <div className="h-12" />
+                            <p className="margin-0 font-bold underline">{currentUser.name}</p>
+                            <p className="margin-0 text-slate-500 text-[8px]">{currentUser.role || 'Staf Operasional BBKI'}</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           </div>

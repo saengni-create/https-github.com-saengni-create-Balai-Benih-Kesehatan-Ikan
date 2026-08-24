@@ -1,0 +1,452 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "UPTD Balai Benih & Kesehatan Ikan Firestore Blueprint",
+  "description": "Schema definition and Firestore database blueprint for UPTD BBKI Kotabaru management system",
+  "entities": {
+    "FishSeed": {
+      "title": "FishSeed",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "scientificName": { "type": "string" },
+        "size": { "type": "string" },
+        "stock": { "type": "number" },
+        "pricePerUnit": { "type": "number" },
+        "image": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "priceMin": { "type": "number" },
+        "priceMax": { "type": "number" }
+      },
+      "required": ["name", "stock", "pricePerUnit"]
+    },
+    "SeedOrder": {
+      "title": "SeedOrder",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "seedId": { "type": "string" },
+        "seedName": { "type": "string" },
+        "quantity": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["customerName", "customerPhone", "quantity", "totalPrice", "status"]
+    },
+    "FeedProduct": {
+      "title": "FeedProduct",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "proteinContent": { "type": "string" },
+        "size": { "type": "string" },
+        "stock": { "type": "number" },
+        "pricePerKg": { "type": "number" },
+        "image": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["name", "stock", "pricePerKg"]
+    },
+    "FeedOrder": {
+      "title": "FeedOrder",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "feedId": { "type": "string" },
+        "feedName": { "type": "string" },
+        "quantityKg": { "type": "number" },
+        "totalPrice": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "receiptNumber": { "type": "string" }
+      },
+      "required": ["customerName", "feedName", "quantityKg", "totalPrice", "status"]
+    },
+    "FishHealthConsultation": {
+      "title": "FishHealthConsultation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "requesterPhone": { "type": "string" },
+        "location": { "type": "string" },
+        "fishSpecies": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "status": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "diagnosis": { "type": "string" },
+        "recommendation": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["requesterName", "fishSpecies", "symptoms", "status"]
+    },
+    "WaterQualityRecord": {
+      "title": "WaterQualityRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "poolName": { "type": "string" },
+        "ph": { "type": "number" },
+        "temperature": { "type": "number" },
+        "dissolvedOxygen": { "type": "number" },
+        "salinity": { "type": "number" },
+        "status": { "type": "string" },
+        "checkedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["poolName", "ph", "status", "checkedBy"]
+    },
+    "GroupWaterRecord": {
+      "title": "GroupWaterRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "groupName": { "type": "string" },
+        "location": { "type": "string" },
+        "commodity": { "type": "string" },
+        "ph": { "type": "number" },
+        "temperature": { "type": "number" },
+        "dissolvedOxygen": { "type": "number" },
+        "salinity": { "type": "number" },
+        "status": { "type": "string" },
+        "checkedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["groupName", "location", "status"]
+    },
+    "MarketPrice": {
+      "title": "MarketPrice",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fishName": { "type": "string" },
+        "size": { "type": "string" },
+        "localPrice": { "type": "number" },
+        "marketPriceRange": { "type": "string" },
+        "region": { "type": "string" },
+        "lastUpdated": { "type": "string" }
+      },
+      "required": ["fishName", "localPrice", "region"]
+    },
+    "MarketArticle": {
+      "title": "MarketArticle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "author": { "type": "string" }
+      },
+      "required": ["title", "category", "excerpt"]
+    },
+    "DailyWorkLog": {
+      "title": "DailyWorkLog",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "role": { "type": "string" },
+        "date": { "type": "string" },
+        "activity": { "type": "string" },
+        "durationHours": { "type": "number" },
+        "status": { "type": "string" }
+      },
+      "required": ["employeeName", "date", "activity", "status"]
+    },
+    "FinancialTransaction": {
+      "title": "FinancialTransaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "recordedBy": { "type": "string" },
+        "receiptNumber": { "type": "string" }
+      },
+      "required": ["type", "amount", "description", "date"]
+    },
+    "ProductionRecord": {
+      "title": "ProductionRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "poolId": { "type": "string" },
+        "fishName": { "type": "string" },
+        "quantityPlanted": { "type": "number" },
+        "quantityHarvested": { "type": "number" },
+        "survivalRate": { "type": "number" },
+        "startDate": { "type": "string" },
+        "harvestDate": { "type": "string" },
+        "pokjaLeader": { "type": "string" }
+      },
+      "required": ["poolId", "fishName", "quantityPlanted"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nip": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "position": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["name", "role", "email"]
+    },
+    "FixedAsset": {
+      "title": "FixedAsset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "acquisitionDate": { "type": "string" },
+        "acquisitionCost": { "type": "number" },
+        "condition": { "type": "string" },
+        "location": { "type": "string" }
+      },
+      "required": ["code", "name", "category", "acquisitionCost"]
+    },
+    "BudidayaCycle": {
+      "title": "BudidayaCycle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "commodity": { "type": "string" },
+        "startDate": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["name", "commodity", "startDate", "status"]
+    },
+    "BudidayaTransaction": {
+      "title": "BudidayaTransaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "cycleId": { "type": "string" },
+        "date": { "type": "string" },
+        "itemType": { "type": "string" },
+        "itemName": { "type": "string" },
+        "volume": { "type": "number" },
+        "unit": { "type": "string" },
+        "unitPrice": { "type": "number" },
+        "totalPrice": { "type": "number" }
+      },
+      "required": ["cycleId", "itemName", "volume", "totalPrice"]
+    },
+    "SecretariatRecord": {
+      "title": "SecretariatRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "docType": { "type": "string" },
+        "docNumber": { "type": "string" },
+        "docDate": { "type": "string" },
+        "senderOrRecipient": { "type": "string" },
+        "subject": { "type": "string" },
+        "recapMonth": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["docType", "docNumber", "docDate", "subject"]
+    },
+    "SecretariatRecap": {
+      "title": "SecretariatRecap",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "month": { "type": "string" },
+        "fileName": { "type": "string" },
+        "fileSize": { "type": "string" },
+        "uploadedAt": { "type": "string" }
+      },
+      "required": ["month", "fileName", "uploadedAt"]
+    },
+    "PakanAlamiRecord": {
+      "title": "PakanAlamiRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "jenisPakan": { "type": "string" },
+        "jadwalPemberian": { "type": "string" },
+        "takaranPerLiter": { "type": "string" },
+        "bahanUtama": { "type": "string" },
+        "kulturMasal": { "type": "string" },
+        "tanggalPencatatan": { "type": "string" },
+        "catatan": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["jenisPakan", "tanggalPencatatan"]
+    },
+    "PakanBuatanRecord": {
+      "title": "PakanBuatanRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "jenisPakan": { "type": "string" },
+        "jadwalPemberian": { "type": "string" },
+        "takaranPakan": { "type": "string" },
+        "bahanUtama": { "type": "string" },
+        "tanggalPencatatan": { "type": "string" },
+        "catatan": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["jenisPakan", "tanggalPencatatan"]
+    },
+    "SpjSubKegiatanRecord": {
+      "title": "SpjSubKegiatanRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kodeSubKegiatan": { "type": "string" },
+        "namaSubKegiatan": { "type": "string" },
+        "kodeRekening": { "type": "string" },
+        "namaRekening": { "type": "string" },
+        "nomorSpj": { "type": "string" },
+        "tanggalSpj": { "type": "string" },
+        "pptkName": { "type": "string" },
+        "nominalRp": { "type": "number" },
+        "statusSpj": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["namaSubKegiatan", "nomorSpj", "nominalRp", "statusSpj"]
+    },
+    "SopRecord": {
+      "title": "SopRecord",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "commodityOrType": { "type": "string" },
+        "targetStage": { "type": "string" },
+        "standardProcedure": { "type": "string" },
+        "parameterStandards": { "type": "string" },
+        "safetyNotes": { "type": "string" },
+        "revisedDate": { "type": "string" },
+        "preparedBy": { "type": "string" },
+        "approvedBy": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["category", "title", "standardProcedure", "preparedBy"]
+    }
+  },
+  "firestore": {
+    "collections": {
+      "fish_seeds": {
+        "entity": "FishSeed",
+        "description": "Katalog benih ikan UPTD"
+      },
+      "seed_orders": {
+        "entity": "SeedOrder",
+        "description": "Pesanan benih online dari masyarakat dan pembudidaya"
+      },
+      "feed_products": {
+        "entity": "FeedProduct",
+        "description": "Katalog pakan mandiri UPTD"
+      },
+      "feed_orders": {
+        "entity": "FeedOrder",
+        "description": "Pesanan pakan mandiri"
+      },
+      "consultations": {
+        "entity": "FishHealthConsultation",
+        "description": "Layanan konsultasi kesehatan ikan dan lab"
+      },
+      "water_records": {
+        "entity": "WaterQualityRecord",
+        "description": "Data pemantauan kualitas air kolam UPTD"
+      },
+      "group_water_records": {
+        "entity": "GroupWaterRecord",
+        "description": "Data pemantauan air kolam kelompok budidaya"
+      },
+      "market_prices": {
+        "entity": "MarketPrice",
+        "description": "Informasi harga pasar komoditas ikan"
+      },
+      "market_articles": {
+        "entity": "MarketArticle",
+        "description": "Artikel dan kilas berita perikanan"
+      },
+      "work_logs": {
+        "entity": "DailyWorkLog",
+        "description": "Logbook kinerja harian staf dan teknisi"
+      },
+      "financial_transactions": {
+        "entity": "FinancialTransaction",
+        "description": "Catatan pembukuan dan keuangan UPTD"
+      },
+      "production_records": {
+        "entity": "ProductionRecord",
+        "description": "Catatan tebar dan panen produksi benih"
+      },
+      "employees": {
+        "entity": "Employee",
+        "description": "Data pegawai dan struktur UPTD"
+      },
+      "fixed_assets": {
+        "entity": "FixedAsset",
+        "description": "Inventaris barang dan aset tetap UPTD"
+      },
+      "budidaya_cycles": {
+        "entity": "BudidayaCycle",
+        "description": "Siklus operasional budidaya ikan"
+      },
+      "budidaya_transactions": {
+        "entity": "BudidayaTransaction",
+        "description": "Arus kas dan transaksi sarpras per siklus budidaya"
+      },
+      "secretariat_records": {
+        "entity": "SecretariatRecord",
+        "description": "Tata naskah dinas & surat menyurat kesekretariatan"
+      },
+      "secretariat_recaps": {
+        "entity": "SecretariatRecap",
+        "description": "Rekapitulasi bulanan administrasi kesekretariatan"
+      },
+      "pakan_alami_records": {
+        "entity": "PakanAlamiRecord",
+        "description": "Catatan kultur dan pemberian pakan alami"
+      },
+      "pakan_buatan_records": {
+        "entity": "PakanBuatanRecord",
+        "description": "Catatan formulasi dan aplikasi pakan buatan/mandiri"
+      },
+      "spj_sub_kegiatan": {
+        "entity": "SpjSubKegiatanRecord",
+        "description": "Laporan SPJ dan pertanggungjawaban sub-kegiatan UPTD"
+      },
+      "sop_records": {
+        "entity": "SopRecord",
+        "description": "Katalog Standar Operasional Prosedur (SOP) budidaya dan pakan"
+      },
+      "app_settings": {
+        "description": "Pengaturan global aplikasi UPTD (logo, banner, dll)"
+      }
+    }
+  }
+}
