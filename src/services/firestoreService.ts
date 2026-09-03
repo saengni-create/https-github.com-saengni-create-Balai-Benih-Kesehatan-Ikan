@@ -156,3 +156,69 @@ export async function saveAppSetting(key: string, value: string): Promise<void> 
     console.error('Error saving app settings to Firestore:', error);
   }
 }
+
+/**
+ * Force write a list of items to a Firestore collection in batches
+ */
+export async function forceSyncCollection<T extends { id: string }>(
+  collectionName: string,
+  items: T[]
+): Promise<number> {
+  if (!items || items.length === 0) return 0;
+  
+  const CHUNK_SIZE = 400; // Under 500 Firestore batch limit
+  let totalSaved = 0;
+
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    const chunk = items.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const item of chunk) {
+      if (!item.id) continue;
+      const docRef = doc(db, collectionName, item.id);
+      const sanitized = sanitizeForFirestore(item);
+      batch.set(docRef, sanitized, { merge: true });
+      totalSaved++;
+    }
+    await batch.commit();
+  }
+
+  return totalSaved;
+}
+
+/**
+ * Test live connection to Firestore
+ */
+export async function testFirestoreConnection(): Promise<{ connected: boolean; latencyMs: number; error?: string }> {
+  const start = Date.now();
+  try {
+    const pingRef = doc(db, COLLECTIONS.APP_SETTINGS, 'connectivity_ping');
+    await setDoc(pingRef, { lastPing: new Date().toISOString(), status: 'online' }, { merge: true });
+    const latency = Date.now() - start;
+    return { connected: true, latencyMs: latency };
+  } catch (err: any) {
+    console.warn('Firestore connection test failed:', err);
+    return { connected: false, latencyMs: -1, error: err?.message || 'Connection failed' };
+  }
+}
+
+/**
+ * Fetch document count for each collection directly from Firestore
+ */
+export async function fetchFirestoreCollectionStats(): Promise<Record<string, number>> {
+  const stats: Record<string, number> = {};
+  const collectionKeys = Object.values(COLLECTIONS).filter(k => k !== COLLECTIONS.APP_SETTINGS);
+
+  await Promise.allSettled(
+    collectionKeys.map(async (colName) => {
+      try {
+        const colRef = collection(db, colName);
+        const snap = await getDocs(colRef);
+        stats[colName] = snap.size;
+      } catch (err) {
+        stats[colName] = 0;
+      }
+    })
+  );
+
+  return stats;
+}

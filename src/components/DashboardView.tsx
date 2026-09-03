@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   TrendingUp,
@@ -16,8 +16,12 @@ import {
   ArrowUpRight,
   PlusCircle,
   FileCheck,
-  Award
+  Award,
+  Database,
+  RefreshCw,
+  Cloud
 } from 'lucide-react';
+import { FirebaseStatusModal } from './FirebaseStatusModal';
 import {
   ResponsiveContainer,
   BarChart,
@@ -46,8 +50,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab }) =>
     consultations,
     waterRecords,
     transactions,
-    productionRecords
+    productionRecords,
+    syncAllToFirebase,
+    firebaseStatus
   } = useApp();
+
+  const [showFirebaseModal, setShowFirebaseModal] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // 1. KPI Calculations
   const totalStock = seeds.reduce((sum, s) => sum + s.stock, 0);
@@ -126,6 +135,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab }) =>
               <div className="text-sm font-bold">Online &amp; Aktif</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Firebase Cloud Firestore Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-orange-200/90 bg-gradient-to-r from-orange-50/80 via-amber-50/50 to-orange-50/60 p-4 shadow-xs dark:border-orange-950/50 dark:bg-slate-900/80">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
+            <Database className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                Penyimpanan Data Google Cloud Firestore Aktif
+              </h4>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100/80 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Sync
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Seluruh data benih, pesanan, pakan, kualitas air, dan pembukuan tersinkronisasi secara persisten ke Firebase Cloud.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+          <button
+            onClick={() => setShowFirebaseModal(true)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Info Database
+          </button>
+          <button
+            onClick={async () => {
+              setIsSyncing(true);
+              try {
+                await syncAllToFirebase();
+              } finally {
+                setIsSyncing(false);
+              }
+            }}
+            disabled={isSyncing}
+            className="flex items-center gap-1.5 rounded-lg bg-orange-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-orange-700 disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
+          </button>
         </div>
       </div>
 
@@ -537,6 +593,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ setActiveTab }) =>
           </div>
         </div>
       </div>
+
+      {/* Firebase Database Status Modal */}
+      <FirebaseStatusModal
+        isOpen={showFirebaseModal}
+        onClose={() => setShowFirebaseModal(false)}
+      />
     </div>
   );
 };

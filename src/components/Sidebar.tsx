@@ -281,6 +281,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
+          {/* Cloud Persistence Badge */}
+          <div className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-900/80 px-2.5 py-1.5 border border-slate-100 dark:border-slate-800 text-[10px]">
+            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-semibold">Firebase Firestore</span>
+            </div>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold uppercase text-[9px]">Online</span>
+          </div>
+
           {/* Quick Actions at Footer */}
           <div className="flex items-center justify-between pt-1">
             <button

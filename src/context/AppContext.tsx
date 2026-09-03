@@ -37,6 +37,9 @@ import {
   removeDocument,
   subscribeCollection,
   saveAppSetting,
+  forceSyncCollection,
+  testFirestoreConnection,
+  fetchFirestoreCollectionStats,
 } from '../services/firestoreService';
 
 const logoSaijaan = '/src/assets/images/logo_saijaan_1783736241120.jpg';
@@ -189,6 +192,13 @@ interface AppContextType {
   addSopRecord: (record: Omit<SopRecord, 'id' | 'createdAt'>) => void;
   updateSopRecord: (record: SopRecord) => void;
   deleteSopRecord: (id: string) => void;
+
+  // Firebase Database State & Actions
+  firebaseStatus: 'connected' | 'connecting' | 'syncing' | 'error';
+  firebaseStats: Record<string, number>;
+  syncAllToFirebase: () => Promise<{ success: boolean; totalUploaded: number; error?: string }>;
+  fetchFirebaseStats: () => Promise<void>;
+  testFirebaseLive: () => Promise<{ connected: boolean; latencyMs: number; error?: string }>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -1484,6 +1494,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [notifications, setNotifications] = useState<string[]>([]);
   const [isFirebaseReady, setIsFirebaseReady] = useState<boolean>(true);
+  const [firebaseStatus, setFirebaseStatus] = useState<'connected' | 'connecting' | 'syncing' | 'error'>('connecting');
+  const [firebaseStats, setFirebaseStats] = useState<Record<string, number>>({});
 
   const [uptdLogoUrl, setUptdLogoUrl] = useState<string>(() => {
     return localStorage.getItem('uptd_logo_url') || logoSaijaan;
@@ -1493,8 +1505,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return localStorage.getItem('uptd_login_bg_url') || 'https://images.unsplash.com/photo-1504618223053-559bdef9dd5a?auto=format&fit=crop&w=1920&q=80';
   });
 
+  const fetchFirebaseStats = async () => {
+    try {
+      const stats = await fetchFirestoreCollectionStats();
+      setFirebaseStats(stats);
+      setFirebaseStatus('connected');
+    } catch (err) {
+      console.warn('Gagal memuat statistik Firestore:', err);
+      setFirebaseStatus('error');
+    }
+  };
+
+  const testFirebaseLive = async () => {
+    try {
+      const result = await testFirestoreConnection();
+      if (result.connected) {
+        setFirebaseStatus('connected');
+        await fetchFirebaseStats();
+      } else {
+        setFirebaseStatus('error');
+      }
+      return result;
+    } catch (err: any) {
+      setFirebaseStatus('error');
+      return { connected: false, latencyMs: -1, error: err?.message || 'Gagal koneksi' };
+    }
+  };
+
+  const syncAllToFirebase = async (): Promise<{ success: boolean; totalUploaded: number; error?: string }> => {
+    setFirebaseStatus('syncing');
+    try {
+      let total = 0;
+      total += await forceSyncCollection(COLLECTIONS.FISH_SEEDS, seeds);
+      total += await forceSyncCollection(COLLECTIONS.SEED_ORDERS, orders);
+      total += await forceSyncCollection(COLLECTIONS.FEED_PRODUCTS, feedProducts);
+      total += await forceSyncCollection(COLLECTIONS.FEED_ORDERS, feedOrders);
+      total += await forceSyncCollection(COLLECTIONS.CONSULTATIONS, consultations);
+      total += await forceSyncCollection(COLLECTIONS.WATER_RECORDS, waterRecords);
+      total += await forceSyncCollection(COLLECTIONS.GROUP_WATER_RECORDS, groupWaterRecords);
+      total += await forceSyncCollection(COLLECTIONS.MARKET_PRICES, marketPrices);
+      total += await forceSyncCollection(COLLECTIONS.MARKET_ARTICLES, marketArticles);
+      total += await forceSyncCollection(COLLECTIONS.WORK_LOGS, workLogs);
+      total += await forceSyncCollection(COLLECTIONS.FINANCIAL_TRANSACTIONS, transactions);
+      total += await forceSyncCollection(COLLECTIONS.PRODUCTION_RECORDS, productionRecords);
+      total += await forceSyncCollection(COLLECTIONS.FIXED_ASSETS, fixedAssets);
+      total += await forceSyncCollection(COLLECTIONS.BUDIDAYA_CYCLES, budidayaCycles);
+      total += await forceSyncCollection(COLLECTIONS.BUDIDAYA_TRANSACTIONS, budidayaTransactions);
+      total += await forceSyncCollection(COLLECTIONS.SECRETARIAT_RECORDS, secretariatRecords);
+      total += await forceSyncCollection(COLLECTIONS.SECRETARIAT_RECAPS, secretariatRecaps);
+      total += await forceSyncCollection(COLLECTIONS.PAKAN_ALAMI_RECORDS, pakanAlamiRecords);
+      total += await forceSyncCollection(COLLECTIONS.PAKAN_BUATAN_RECORDS, pakanBuatanRecords);
+      total += await forceSyncCollection(COLLECTIONS.SPJ_SUB_KEGIATAN, spjSubKegiatanRecords);
+      total += await forceSyncCollection(COLLECTIONS.SOP_RECORDS, sopRecords);
+      if (employees && employees.length > 0) {
+        total += await forceSyncCollection(COLLECTIONS.EMPLOYEES, employees);
+      }
+
+      await fetchFirebaseStats();
+      setFirebaseStatus('connected');
+      addNotification(`🔥 Sinkronisasi berhasil: ${total} dokumen tersimpan di Cloud Firestore!`);
+      return { success: true, totalUploaded: total };
+    } catch (err: any) {
+      console.error('Error saat sinkronisasi Firebase:', err);
+      setFirebaseStatus('error');
+      addNotification(`⚠️ Sinkronisasi Firebase terhambat: ${err?.message || 'Error'}`);
+      return { success: false, totalUploaded: 0, error: err?.message || 'Error tidak dikenal' };
+    }
+  };
+
   // Realtime Firestore synchronization for all collections
   useEffect(() => {
+    testFirebaseLive();
+    fetchFirebaseStats();
     const unsubs = [
       subscribeCollection<FishSeed>(COLLECTIONS.FISH_SEEDS, (data) => setSeeds(data), DEFAULT_SEEDS),
       subscribeCollection<SeedOrder>(COLLECTIONS.SEED_ORDERS, (data) => setOrders(data), DEFAULT_ORDERS),
@@ -2594,6 +2676,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addSopRecord,
         updateSopRecord,
         deleteSopRecord,
+        firebaseStatus,
+        firebaseStats,
+        syncAllToFirebase,
+        fetchFirebaseStats,
+        testFirebaseLive,
       }}
     >
       {children}

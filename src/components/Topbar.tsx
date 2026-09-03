@@ -5,7 +5,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Bell, Menu, Clock, CheckCircle2, ChevronRight, Volume2 } from 'lucide-react';
+import { Bell, Menu, Clock, CheckCircle2, ChevronRight, Volume2, Database } from 'lucide-react';
+import { FirebaseStatusModal } from './FirebaseStatusModal';
 
 interface TopbarProps {
   activeTab: string;
@@ -13,8 +14,9 @@ interface TopbarProps {
 }
 
 export const Topbar: React.FC<TopbarProps> = ({ activeTab, setSidebarOpen }) => {
-  const { currentUser, notifications, clearNotifications, uptdLogoUrl } = useApp();
+  const { currentUser, notifications, clearNotifications, uptdLogoUrl, firebaseStatus } = useApp();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showFirebaseModal, setShowFirebaseModal] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -161,12 +163,40 @@ export const Topbar: React.FC<TopbarProps> = ({ activeTab, setSidebarOpen }) => 
           )}
         </div>
 
+        {/* Firebase Cloud DB Status Indicator & Action */}
+        <button
+          id="firebase-status-trigger"
+          onClick={() => setShowFirebaseModal(true)}
+          className="flex items-center gap-1.5 rounded-lg border border-orange-200/90 bg-orange-50/70 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100 hover:border-orange-300 dark:border-orange-900/50 dark:bg-orange-950/30 dark:text-orange-300 dark:hover:bg-orange-900/40 transition-all shadow-2xs"
+          title="Buka Pusat Pengelolaan & Status Database Firebase Firestore"
+        >
+          <span className="flex h-2 w-2 relative">
+            <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+              firebaseStatus === 'connected' ? 'bg-emerald-400' : firebaseStatus === 'syncing' ? 'bg-blue-400' : 'bg-amber-400'
+            }`}></span>
+            <span className={`relative inline-flex rounded-full h-2 w-2 ${
+              firebaseStatus === 'connected' ? 'bg-emerald-500' : firebaseStatus === 'syncing' ? 'bg-blue-500' : 'bg-amber-500'
+            }`}></span>
+          </span>
+          <Database className="h-3.5 w-3.5 text-orange-600 dark:text-orange-400" />
+          <span className="hidden sm:inline font-bold">Firebase</span>
+          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded-sm bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-900/50 text-emerald-600 dark:text-emerald-400">
+            {firebaseStatus === 'connected' ? 'Aktif' : firebaseStatus === 'syncing' ? 'Sync' : 'Cloud'}
+          </span>
+        </button>
+
         {/* Offline status badge */}
         <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>SINKRON</span>
+          <span>REALTIME</span>
         </div>
       </div>
+
+      {/* Firebase Database Status & Management Modal */}
+      <FirebaseStatusModal
+        isOpen={showFirebaseModal}
+        onClose={() => setShowFirebaseModal(false)}
+      />
     </header>
   );
 };
