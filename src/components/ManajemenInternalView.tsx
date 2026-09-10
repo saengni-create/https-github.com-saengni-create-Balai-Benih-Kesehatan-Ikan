@@ -198,7 +198,11 @@ export const ManajemenInternalView: React.FC = () => {
 
   // Modal states - Worklog Form
   const [showLogModal, setShowLogModal] = useState(false);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [logShiftType, setLogShiftType] = useState('Shift Reguler');
+  const [logShiftStart, setLogShiftStart] = useState('08:00');
+  const [logShiftEnd, setLogShiftEnd] = useState('16:00');
   const [logActivity, setLogActivity] = useState('');
   const [logHours, setLogHours] = useState(8);
   const [logImageUrl, setLogImageUrl] = useState('');
@@ -1549,11 +1553,80 @@ ${singleRecord.standardProcedure}
   };
 
   // Handlers - Daily Worklogs
-  const handleOpenLogModal = () => {
-    setLogDate(new Date().toISOString().slice(0, 10));
-    setLogActivity('');
-    setLogHours(8);
-    setLogImageUrl('');
+  const calculateHoursFromTimes = (start: string, end: string): number => {
+    if (!start || !end) return 8;
+    const [startH, startM] = start.split(':').map(Number);
+    const [endH, endM] = end.split(':').map(Number);
+    if (isNaN(startH) || isNaN(endH)) return 8;
+    let diffMinutes = (endH * 60 + (endM || 0)) - (startH * 60 + (startM || 0));
+    if (diffMinutes <= 0) {
+      // Overnight shift e.g. 22:00 to 06:00
+      diffMinutes += 24 * 60;
+    }
+    const hours = Math.round((diffMinutes / 60) * 10) / 10;
+    return hours > 0 ? hours : 8;
+  };
+
+  const handleShiftPresetChange = (preset: string) => {
+    setLogShiftType(preset);
+    let start = '08:00';
+    let end = '16:00';
+    let hours = 8;
+
+    if (preset === 'Shift Pagi') {
+      start = '07:00';
+      end = '15:00';
+      hours = 8;
+    } else if (preset === 'Shift Siang / Sore') {
+      start = '14:00';
+      end = '22:00';
+      hours = 8;
+    } else if (preset === 'Shift Malam / Jaga Kolam') {
+      start = '22:00';
+      end = '06:00';
+      hours = 8;
+    } else if (preset === 'Piket Khusus') {
+      start = '08:00';
+      end = '14:00';
+      hours = 6;
+    } else if (preset === 'Shift Reguler') {
+      start = '08:00';
+      end = '16:00';
+      hours = 8;
+    }
+
+    setLogShiftStart(start);
+    setLogShiftEnd(end);
+    setLogHours(hours);
+  };
+
+  const handleShiftTimeChange = (newStart: string, newEnd: string) => {
+    setLogShiftStart(newStart);
+    setLogShiftEnd(newEnd);
+    const calculated = calculateHoursFromTimes(newStart, newEnd);
+    setLogHours(calculated);
+  };
+
+  const handleOpenLogModal = (existingLog?: DailyWorkLog) => {
+    if (existingLog) {
+      setEditingLogId(existingLog.id);
+      setLogDate(existingLog.date);
+      setLogShiftType(existingLog.shiftType || 'Shift Reguler');
+      setLogShiftStart(existingLog.shiftStartTime || '08:00');
+      setLogShiftEnd(existingLog.shiftEndTime || '16:00');
+      setLogActivity(existingLog.activity);
+      setLogHours(existingLog.durationHours || 8);
+      setLogImageUrl(existingLog.imageUrl || '');
+    } else {
+      setEditingLogId(null);
+      setLogDate(new Date().toISOString().slice(0, 10));
+      setLogShiftType('Shift Reguler');
+      setLogShiftStart('08:00');
+      setLogShiftEnd('16:00');
+      setLogActivity('');
+      setLogHours(8);
+      setLogImageUrl('');
+    }
     setShowLogModal(true);
   };
 
@@ -1594,15 +1667,38 @@ ${singleRecord.standardProcedure}
     e.preventDefault();
     if (!logActivity || logHours <= 0) return;
 
-    addWorkLog({
-      employeeName: currentUser.name,
-      role: currentUser.role,
-      date: logDate,
-      activity: logActivity,
-      durationHours: Number(logHours),
-      status: 'Diajukan', // Submitted for review
-      imageUrl: logImageUrl || undefined,
-    });
+    const formattedShiftHours = `${logShiftStart} - ${logShiftEnd}`;
+
+    if (editingLogId) {
+      const existing = workLogs.find(l => l.id === editingLogId);
+      if (existing) {
+        updateWorkLog({
+          ...existing,
+          date: logDate,
+          shiftType: logShiftType,
+          shiftStartTime: logShiftStart,
+          shiftEndTime: logShiftEnd,
+          shiftHours: formattedShiftHours,
+          activity: logActivity,
+          durationHours: Number(logHours),
+          imageUrl: logImageUrl || undefined,
+        });
+      }
+    } else {
+      addWorkLog({
+        employeeName: currentUser.name,
+        role: currentUser.role,
+        date: logDate,
+        shiftType: logShiftType,
+        shiftStartTime: logShiftStart,
+        shiftEndTime: logShiftEnd,
+        shiftHours: formattedShiftHours,
+        activity: logActivity,
+        durationHours: Number(logHours),
+        status: 'Diajukan', // Submitted for review
+        imageUrl: logImageUrl || undefined,
+      });
+    }
 
     setShowLogModal(false);
   };
@@ -1967,6 +2063,7 @@ ${singleRecord.standardProcedure}
   const isEmployee = currentUser.role !== 'Publik';
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [selectedEmployeeName, setSelectedEmployeeName] = useState(() => isValidator ? 'all' : currentUser.name);
+  const [selectedShiftFilter, setSelectedShiftFilter] = useState('all');
   const [showPrintModal, setShowPrintModal] = useState(false);
 
   const uniqueEmployeeNames = Array.from(new Set([
@@ -1977,7 +2074,8 @@ ${singleRecord.standardProcedure}
   const filteredWorkLogs = workLogs.filter((log) => {
     const matchesMonth = log.date.startsWith(selectedMonth);
     const matchesEmployee = selectedEmployeeName === 'all' || log.employeeName === selectedEmployeeName;
-    return matchesMonth && matchesEmployee;
+    const matchesShift = selectedShiftFilter === 'all' || (log.shiftType || 'Shift Reguler') === selectedShiftFilter;
+    return matchesMonth && matchesEmployee && matchesShift;
   });
 
   const formatMonthYearStr = (monthStr: string) => {
@@ -2027,6 +2125,10 @@ ${singleRecord.standardProcedure}
             <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-weight: bold; color: #1d4ed8; font-size: 10px;">${getIndonesianDayName(log.date)}</td>
             <td style="border: 1px solid #cbd5e1; padding: 8px; font-family: 'Courier New', monospace; font-size: 10px; text-align: center;">${log.date}</td>
             ${selectedEmployeeName === 'all' ? `<td style="border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px;">${log.employeeName}<br/><span style="font-size: 8px; font-weight: normal; color: #64748b;">(${log.role})</span></td>` : ''}
+            <td style="border: 1px solid #cbd5e1; padding: 8px; text-align: center; font-size: 10px;">
+              <div style="font-weight: bold; color: #1d4ed8;">${log.shiftType || 'Shift Reguler'}</div>
+              <div style="font-family: 'Courier New', monospace; font-size: 9px; color: #475569;">${log.shiftHours || '-'}</div>
+            </td>
             <td style="border: 1px solid #cbd5e1; padding: 8px; font-style: italic; font-size: 10px; line-height: 1.4;">
               "${log.activity}"
               ${log.feedback ? `<div style="margin-top: 4px; font-size: 8px; color: #64748b; font-style: normal; border-top: 1px dashed #e2e8f0; padding-top: 2px;">Catatan: ${log.feedback}</div>` : ''}
@@ -2061,7 +2163,7 @@ ${singleRecord.standardProcedure}
               <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; border: none;">
                 <tr>
                   <td style="font-family: monospace; font-weight: bold; color: #2563eb; font-size: 10px; border: none; padding: 0;">Hari &amp; Tanggal: ${getIndonesianDayName(log.date)}, ${log.date}</td>
-                  <td style="text-align: right; color: #64748b; font-size: 10px; border: none; padding: 0;">Durasi: ${log.durationHours} Jam</td>
+                  <td style="text-align: right; color: #64748b; font-size: 10px; border: none; padding: 0;">${log.shiftType || 'Shift Reguler'} (${log.shiftHours || `${log.durationHours} Jam`})</td>
                 </tr>
               </table>
               <div style="text-align: center; margin-bottom: 8px;">
@@ -2071,6 +2173,7 @@ ${singleRecord.standardProcedure}
                 <span style="color: #64748b;">Pegawai:</span> <strong>${log.employeeName}</strong><br/>
                 <span style="color: #64748b;">Jabatan:</span> <strong>${position}</strong><br/>
                 <span style="color: #64748b;">Divisi:</span> <strong>${division}</strong><br/>
+                <span style="color: #64748b;">Shift &amp; Jam:</span> <strong style="color: #1d4ed8;">${log.shiftType || 'Shift Reguler'} (${log.shiftHours || `${log.durationHours} Jam`})</strong><br/>
                 <span style="color: #64748b;">Aktivitas:</span> <em style="color: #334155;">"${log.activity}"</em>
               </div>
             </div>
@@ -2221,14 +2324,15 @@ ${singleRecord.standardProcedure}
         <table class="main-table">
           <thead>
             <tr>
-              <th style="text-align: center; width: 5%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">No</th>
-              <th style="width: 10%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Hari</th>
-              <th style="width: 12%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Tanggal</th>
-              ${selectedEmployeeName === 'all' ? '<th style="width: 18%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Pegawai (Peran)</th>' : ''}
-              <th style="width: 32%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Aktivitas &amp; Kegiatan Kerja</th>
-              <th style="text-align: center; width: 8%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Durasi</th>
-              <th style="text-align: center; width: 15%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Foto Kegiatan</th>
-              <th style="text-align: center; width: 10%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Status</th>
+              <th style="text-align: center; width: 4%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">No</th>
+              <th style="width: 9%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Hari</th>
+              <th style="width: 10%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9; text-align: center;">Tanggal</th>
+              ${selectedEmployeeName === 'all' ? '<th style="width: 14%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Pegawai (Peran)</th>' : ''}
+              <th style="text-align: center; width: 14%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Shift &amp; Jam</th>
+              <th style="width: 25%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Aktivitas &amp; Kegiatan Kerja</th>
+              <th style="text-align: center; width: 7%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Durasi</th>
+              <th style="text-align: center; width: 12%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Foto Kegiatan</th>
+              <th style="text-align: center; width: 9%; border: 1px solid #cbd5e1; padding: 8px; font-weight: bold; font-size: 10px; background-color: #f1f5f9;">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -2414,7 +2518,7 @@ ${singleRecord.standardProcedure}
               </div>
             </div>
 
-            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="mb-1 block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Pilih Bulan</label>
                 <input
@@ -2445,6 +2549,23 @@ ${singleRecord.standardProcedure}
                     {currentUser.name} (Hanya Anda)
                   </div>
                 )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filter Shift Kerja</label>
+                <select
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold dark:border-slate-800 dark:bg-slate-900 focus:ring-1 focus:ring-blue-500 outline-hidden"
+                  value={selectedShiftFilter}
+                  onChange={(e) => setSelectedShiftFilter(e.target.value)}
+                >
+                  <option value="all">Semua Shift</option>
+                  <option value="Shift Reguler">Shift Reguler</option>
+                  <option value="Shift Pagi">Shift Pagi</option>
+                  <option value="Shift Siang / Sore">Shift Siang / Sore</option>
+                  <option value="Shift Malam / Jaga Kolam">Shift Malam / Jaga Kolam</option>
+                  <option value="Piket Khusus">Piket Khusus</option>
+                  <option value="Kustom / Jam Fleksibel">Kustom / Jam Fleksibel</option>
+                </select>
               </div>
 
               <div className="flex items-end pb-0.5">
@@ -2495,6 +2616,19 @@ ${singleRecord.standardProcedure}
                           <h4 className="font-bold text-slate-800 dark:text-slate-200">{log.employeeName}</h4>
                           <p className="text-[10px] text-slate-400">Peran: {log.role} | Durasi: <span className="font-bold text-slate-600 dark:text-slate-300">{log.durationHours} Jam</span></p>
                           
+                          {/* Shift and hours tag */}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40">
+                              <Clock className="h-3 w-3 text-blue-500" />
+                              <span>{log.shiftType || 'Shift Reguler'}</span>
+                              {log.shiftHours && (
+                                <span className="font-mono text-[9px] font-semibold text-blue-900 dark:text-blue-200">
+                                  ({log.shiftHours})
+                                </span>
+                              )}
+                            </span>
+                          </div>
+
                           {/* Approval Target Badge */}
                           {log.status === 'Diajukan' && (
                             <div className="text-[9px] font-semibold text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1 bg-amber-500/5 dark:bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/10 w-fit">
@@ -2556,8 +2690,17 @@ ${singleRecord.standardProcedure}
                         <span>Hari: <strong className="text-blue-700 dark:text-blue-400 font-bold">{getIndonesianDayName(log.date)}</strong></span>
                         <span className="text-slate-300 dark:text-slate-700">|</span>
                         <span>Tanggal: <strong className="text-slate-700 dark:text-slate-300 font-bold">{log.date}</strong></span>
+                        {log.shiftHours && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-700">|</span>
+                            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                              <Clock className="h-3 w-3 text-amber-500" />
+                              <span>Jam: <strong>{log.shiftHours}</strong></span>
+                            </span>
+                          </>
+                        )}
                       </span>
-                      <div className="flex gap-1.5">
+                      <div className="flex items-center gap-1.5">
                         {showReviewButton && (
                           <button
                             id={`review-log-btn-${log.id}`}
@@ -2569,13 +2712,26 @@ ${singleRecord.standardProcedure}
                           </button>
                         )}
                         {(isValidator || isOwnLog) && (
-                          <button
-                            id={`delete-log-btn-${log.id}`}
-                            className="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
-                            onClick={() => deleteWorkLog(log.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            {isOwnLog && log.status !== 'Disetujui' && (
+                              <button
+                                id={`edit-log-btn-${log.id}`}
+                                className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors"
+                                title="Ubah Laporan & Jam Shift"
+                                onClick={() => handleOpenLogModal(log)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button
+                              id={`delete-log-btn-${log.id}`}
+                              className="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors"
+                              title="Hapus Laporan"
+                              onClick={() => deleteWorkLog(log.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -5137,12 +5293,20 @@ ${singleRecord.standardProcedure}
 
       {/* MODAL: Submit Daily work performance log */}
       {showLogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 my-8 max-h-[90vh] overflow-y-auto">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                Pencatatan Laporan Kinerja Karyawan
-              </h3>
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    {editingLogId ? 'Ubah Laporan Kinerja Karyawan' : 'Pencatatan Laporan Kinerja Karyawan'}
+                  </h3>
+                  <p className="text-[10px] text-slate-400">Pencatatan aktivitas tugas, jam shift kerja & bukti kegiatan</p>
+                </div>
+              </div>
               <button onClick={() => setShowLogModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-5 w-5" />
               </button>
@@ -5174,17 +5338,96 @@ ${singleRecord.standardProcedure}
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Durasi Jam Kerja Efektif</label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  max={24}
-                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono"
-                  value={logHours}
-                  onChange={(e) => setLogHours(Number(e.target.value))}
-                />
+              {/* Shift Kerja & Jam Shift */}
+              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-3.5 dark:border-blue-900/30 dark:bg-blue-950/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200 text-xs">
+                    <Clock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <span>Pilihan Shift & Jam Kerja *</span>
+                  </div>
+                  <span className="text-[10px] font-mono font-semibold text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                    {logShiftStart} - {logShiftEnd}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400 text-[11px]">Jenis Shift</label>
+                  <select
+                    id="log-form-shift-type"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-semibold text-xs focus:ring-1 focus:ring-blue-500 outline-none"
+                    value={logShiftType}
+                    onChange={(e) => handleShiftPresetChange(e.target.value)}
+                  >
+                    <option value="Shift Reguler">Shift Reguler (08:00 - 16:00)</option>
+                    <option value="Shift Pagi">Shift Pagi (07:00 - 15:00)</option>
+                    <option value="Shift Siang / Sore">Shift Siang / Sore (14:00 - 22:00)</option>
+                    <option value="Shift Malam / Jaga Kolam">Shift Malam / Jaga Kolam (22:00 - 06:00)</option>
+                    <option value="Piket Khusus">Piket Khusus (08:00 - 14:00)</option>
+                    <option value="Kustom / Jam Fleksibel">Kustom / Jam Fleksibel</option>
+                  </select>
+                </div>
+
+                {/* Jam Mulai & Jam Selesai Shift */}
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400 text-[11px]">
+                      Jam Mulai Shift *
+                    </label>
+                    <input
+                      id="log-form-shift-start"
+                      type="time"
+                      required
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 font-mono text-xs font-semibold focus:ring-1 focus:ring-blue-500 outline-none"
+                      value={logShiftStart}
+                      onChange={(e) => handleShiftTimeChange(e.target.value, logShiftEnd)}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400 text-[11px]">
+                      Jam Selesai Shift *
+                    </label>
+                    <input
+                      id="log-form-shift-end"
+                      type="time"
+                      required
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 font-mono text-xs font-semibold focus:ring-1 focus:ring-blue-500 outline-none"
+                      value={logShiftEnd}
+                      onChange={(e) => handleShiftTimeChange(logShiftStart, e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] pt-1 text-slate-500 border-t border-blue-100 dark:border-blue-900/30">
+                  <span>Estimasi Jam Kerja Shift:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {calculateHoursFromTimes(logShiftStart, logShiftEnd)} Jam
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Durasi Jam Efektif *</label>
+                  <div className="relative">
+                    <input
+                      id="log-form-hours"
+                      type="number"
+                      required
+                      min={1}
+                      max={24}
+                      step="0.5"
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono text-xs font-bold"
+                      value={logHours}
+                      onChange={(e) => setLogHours(Number(e.target.value))}
+                    />
+                    <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-medium pointer-events-none">
+                      Jam
+                    </span>
+                  </div>
+                </div>
+                <div className="text-[11px] text-slate-400 pt-4">
+                  Dihitung otomatis dari jam shift, dapat disesuaikan jika ada lembur / jeda istirahat.
+                </div>
               </div>
 
               <div>
@@ -5285,11 +5528,26 @@ ${singleRecord.standardProcedure}
               </button>
             </div>
 
-            <div className="mb-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 text-xs">
-              <p className="font-semibold">Pegawai: <strong className="text-slate-800 dark:text-slate-200">{selectedLogForReview.employeeName}</strong></p>
-              <p className="font-semibold mt-1">Aktivitas Dilaporkan: <span className="text-slate-500 italic">"{selectedLogForReview.activity}"</span></p>
+            <div className="mb-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-900 text-xs space-y-1.5">
+              <p className="font-semibold">Pegawai: <strong className="text-slate-800 dark:text-slate-200">{selectedLogForReview.employeeName}</strong> ({selectedLogForReview.role})</p>
+              
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-medium">
+                <span>Tanggal: <strong className="text-slate-700 dark:text-slate-300">{selectedLogForReview.date}</strong></span>
+                <span>•</span>
+                <span>Shift: <strong className="text-blue-600 dark:text-blue-400">{selectedLogForReview.shiftType || 'Shift Reguler'}</strong></span>
+                {selectedLogForReview.shiftHours && (
+                  <>
+                    <span>•</span>
+                    <span>Jam: <strong className="font-mono text-slate-700 dark:text-slate-300">{selectedLogForReview.shiftHours}</strong></span>
+                  </>
+                )}
+                <span>•</span>
+                <span>Durasi: <strong>{selectedLogForReview.durationHours} Jam</strong></span>
+              </div>
+
+              <p className="font-semibold pt-1">Aktivitas Dilaporkan: <span className="text-slate-600 dark:text-slate-300 italic">"{selectedLogForReview.activity}"</span></p>
               {selectedLogForReview.imageUrl && (
-                <div className="mt-2.5 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-100 dark:bg-slate-950">
+                <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-100 dark:bg-slate-950">
                   <img
                     src={selectedLogForReview.imageUrl}
                     alt="Foto Kegiatan Review"
@@ -5494,10 +5752,11 @@ ${singleRecord.standardProcedure}
                       <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                         <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-8">No</th>
                         <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-16">Hari</th>
-                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-24">Tanggal</th>
+                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-20">Tanggal</th>
                         {selectedEmployeeName === 'all' && (
                           <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 w-28">Pegawai (Peran)</th>
                         )}
+                        <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-28">Shift &amp; Jam</th>
                         <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800">Aktivitas &amp; Kegiatan Kerja</th>
                         <th className="p-2 font-bold border-r border-slate-200 dark:border-slate-800 text-center w-12">Durasi</th>
                         <th className="p-2 font-bold text-center w-20">Verifikator / Status</th>
@@ -5523,6 +5782,10 @@ ${singleRecord.standardProcedure}
                                 {log.employeeName} <span className="text-[8px] font-normal text-slate-400">({log.role})</span>
                               </td>
                             )}
+                            <td className="p-2 border-r border-slate-200 dark:border-slate-800 text-center">
+                              <div className="font-bold text-blue-700 dark:text-blue-400">{log.shiftType || 'Shift Reguler'}</div>
+                              <div className="font-mono text-[8px] text-slate-500">{log.shiftHours || '-'}</div>
+                            </td>
                             <td className="p-2 border-r border-slate-200 dark:border-slate-800 leading-relaxed italic">
                               "{log.activity}"
                               {log.feedback && (

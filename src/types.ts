@@ -137,6 +137,10 @@ export interface DailyWorkLog {
   date: string;
   activity: string;
   durationHours: number;
+  shiftType?: string; // e.g. 'Shift Pagi', 'Shift Siang / Sore', 'Shift Malam', 'Shift Reguler'
+  shiftStartTime?: string; // e.g. '08:00'
+  shiftEndTime?: string; // e.g. '16:00'
+  shiftHours?: string; // e.g. '08:00 - 16:00'
   status: 'Draft' | 'Diajukan' | 'Disetujui' | 'Revisi';
   feedback?: string;
   approvedBy?: string;
