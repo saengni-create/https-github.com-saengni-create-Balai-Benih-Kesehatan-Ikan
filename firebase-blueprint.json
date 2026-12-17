@@ -37,7 +37,20 @@
         "createdAt": { "type": "string" },
         "paymentMethod": { "type": "string" },
         "receiptNumber": { "type": "string" },
-        "notes": { "type": "string" }
+        "notes": { "type": "string" },
+        "orderDate": { "type": "string" },
+        "orderSize": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "isValidatedByStaff": { "type": "boolean" },
+        "staffValidatorName": { "type": "string" },
+        "notaMengetahuiLabel": { "type": "string" },
+        "notaMengetahuiTitle": { "type": "string" },
+        "notaMengetahuiName": { "type": "string" },
+        "notaMengetahuiNip": { "type": "string" },
+        "notaMenyetujuiLabel": { "type": "string" },
+        "notaMenyetujuiTitle": { "type": "string" },
+        "notaMenyetujuiName": { "type": "string" },
+        "notaMenyetujuiNip": { "type": "string" }
       },
       "required": ["customerName", "customerPhone", "quantity", "totalPrice", "status"]
     },

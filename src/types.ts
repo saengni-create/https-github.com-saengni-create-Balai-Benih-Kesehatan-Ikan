@@ -56,6 +56,14 @@ export interface SeedOrder {
   recipientName?: string;
   isValidatedByStaff?: boolean;
   staffValidatorName?: string;
+  notaMengetahuiLabel?: string;
+  notaMengetahuiTitle?: string;
+  notaMengetahuiName?: string;
+  notaMengetahuiNip?: string;
+  notaMenyetujuiLabel?: string;
+  notaMenyetujuiTitle?: string;
+  notaMenyetujuiName?: string;
+  notaMenyetujuiNip?: string;
 }
 
 export type ConsultationStatus = 

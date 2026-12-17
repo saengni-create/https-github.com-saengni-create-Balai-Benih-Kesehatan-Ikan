@@ -309,6 +309,29 @@ export const PenyediaanBenihView: React.FC = () => {
   const [editOrderValidated, setEditOrderValidated] = useState(false);
   const [editOrderValidatorName, setEditOrderValidatorName] = useState('');
 
+  // Form states - Edit Nota Pesanan Signatories (Mengetahui & Menyetujui)
+  const DEFAULT_NOTA_MENGETAHUI = {
+    label: 'Mengetahui,',
+    title: 'Kasubbag Tata Usaha UPTD BBKI',
+    name: 'Rieke Kesuma Dewi, S.Pi.',
+    nip: 'NIP. 198201172009062001',
+  };
+  const DEFAULT_NOTA_MENYETUJUI = {
+    label: 'Menyetujui,',
+    title: 'Kepala UPTD. BBKI Kotabaru,',
+    name: 'Susi Aengraini, S.Pi, M.Pi',
+    nip: 'NIP. 19760504 201101 2 003',
+  };
+  const [isEditingNotaSignatories, setIsEditingNotaSignatories] = useState(false);
+  const [notaMengetahuiLabel, setNotaMengetahuiLabel] = useState(DEFAULT_NOTA_MENGETAHUI.label);
+  const [notaMengetahuiTitle, setNotaMengetahuiTitle] = useState(DEFAULT_NOTA_MENGETAHUI.title);
+  const [notaMengetahuiName, setNotaMengetahuiName] = useState(DEFAULT_NOTA_MENGETAHUI.name);
+  const [notaMengetahuiNip, setNotaMengetahuiNip] = useState(DEFAULT_NOTA_MENGETAHUI.nip);
+  const [notaMenyetujuiLabel, setNotaMenyetujuiLabel] = useState(DEFAULT_NOTA_MENYETUJUI.label);
+  const [notaMenyetujuiTitle, setNotaMenyetujuiTitle] = useState(DEFAULT_NOTA_MENYETUJUI.title);
+  const [notaMenyetujuiName, setNotaMenyetujuiName] = useState(DEFAULT_NOTA_MENYETUJUI.name);
+  const [notaMenyetujuiNip, setNotaMenyetujuiNip] = useState(DEFAULT_NOTA_MENYETUJUI.nip);
+
   // Form states - Edit Order Status - Feed (Pakan)
   const [editingFeedOrder, setEditingFeedOrder] = useState<FeedOrder | null>(null);
   const [showEditFeedOrderModal, setShowEditFeedOrderModal] = useState(false);
@@ -845,7 +868,46 @@ export const PenyediaanBenihView: React.FC = () => {
 
   const handleViewNota = (order: SeedOrder) => {
     setSelectedOrderForNota(order);
+    setNotaMengetahuiLabel(order.notaMengetahuiLabel || DEFAULT_NOTA_MENGETAHUI.label);
+    setNotaMengetahuiTitle(order.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title);
+    setNotaMengetahuiName(order.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name);
+    setNotaMengetahuiNip(order.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip);
+    setNotaMenyetujuiLabel(order.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label);
+    setNotaMenyetujuiTitle(order.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title);
+    setNotaMenyetujuiName(order.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name);
+    setNotaMenyetujuiNip(order.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip);
+    setIsEditingNotaSignatories(false);
     setShowNotaModal(true);
+  };
+
+  const handleSaveNotaSignatories = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrderForNota) return;
+    const updatedOrder: SeedOrder = {
+      ...selectedOrderForNota,
+      notaMengetahuiLabel: notaMengetahuiLabel.trim() || DEFAULT_NOTA_MENGETAHUI.label,
+      notaMengetahuiTitle: notaMengetahuiTitle.trim() || DEFAULT_NOTA_MENGETAHUI.title,
+      notaMengetahuiName: notaMengetahuiName.trim() || DEFAULT_NOTA_MENGETAHUI.name,
+      notaMengetahuiNip: notaMengetahuiNip.trim(),
+      notaMenyetujuiLabel: notaMenyetujuiLabel.trim() || DEFAULT_NOTA_MENYETUJUI.label,
+      notaMenyetujuiTitle: notaMenyetujuiTitle.trim() || DEFAULT_NOTA_MENYETUJUI.title,
+      notaMenyetujuiName: notaMenyetujuiName.trim() || DEFAULT_NOTA_MENYETUJUI.name,
+      notaMenyetujuiNip: notaMenyetujuiNip.trim(),
+    };
+    updateOrder(updatedOrder);
+    setSelectedOrderForNota(updatedOrder);
+    setIsEditingNotaSignatories(false);
+  };
+
+  const handleResetNotaSignatories = () => {
+    setNotaMengetahuiLabel(DEFAULT_NOTA_MENGETAHUI.label);
+    setNotaMengetahuiTitle(DEFAULT_NOTA_MENGETAHUI.title);
+    setNotaMengetahuiName(DEFAULT_NOTA_MENGETAHUI.name);
+    setNotaMengetahuiNip(DEFAULT_NOTA_MENGETAHUI.nip);
+    setNotaMenyetujuiLabel(DEFAULT_NOTA_MENYETUJUI.label);
+    setNotaMenyetujuiTitle(DEFAULT_NOTA_MENYETUJUI.title);
+    setNotaMenyetujuiName(DEFAULT_NOTA_MENYETUJUI.name);
+    setNotaMenyetujuiNip(DEFAULT_NOTA_MENYETUJUI.nip);
   };
 
   const handlePrintReceipt = () => {
@@ -3045,7 +3107,7 @@ export const PenyediaanBenihView: React.FC = () => {
       {/* MODAL PRINTABLE: Cetak Nota Pesanan */}
       {showNotaModal && selectedOrderForNota && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm print:absolute print:inset-0 print:bg-white print:p-0">
-          <div className="w-full max-w-2xl rounded-xl bg-white p-6 shadow-2xl dark:bg-slate-900 print:max-w-full print:rounded-none print:shadow-none print:border-none print:p-8">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-slate-900 print:max-w-full print:max-h-none print:overflow-visible print:rounded-none print:shadow-none print:border-none print:p-8">
             
             {/* Document Frame */}
             <div id="nota-pesanan-paper" className="border border-slate-200 p-6 font-serif text-xs text-slate-800 bg-white print:border-none dark:text-slate-200 dark:bg-slate-950/30">
@@ -3191,12 +3253,14 @@ export const PenyediaanBenihView: React.FC = () => {
               <div className="mt-14 grid grid-cols-2 text-xs font-sans print:mt-14">
                 <div className="space-y-16 text-left">
                   <div>
-                    <p className="font-semibold text-slate-500">Mengetahui,</p>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">Kasubbag Tata Usaha UPTD BBKI</p>
+                    <p className="font-semibold text-slate-500">{selectedOrderForNota.notaMengetahuiLabel || DEFAULT_NOTA_MENGETAHUI.label}</p>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title}</p>
                   </div>
                   <div>
-                    <p className="font-bold underline text-slate-800 dark:text-slate-200">Rieke Kesuma Dewi, S.Pi.</p>
-                    <p className="text-[10px] text-slate-500 font-mono">NIP. 198201172009062001</p>
+                    <p className="font-bold underline text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name}</p>
+                    {(selectedOrderForNota.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip) && (
+                      <p className="text-[10px] text-slate-500 font-mono">{selectedOrderForNota.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip}</p>
+                    )}
                   </div>
                 </div>
 
@@ -3207,32 +3271,202 @@ export const PenyediaanBenihView: React.FC = () => {
                     ) : (
                       new Date(selectedOrderForNota.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
                     )}</p>
-                    <p className="font-semibold text-slate-500">Menyetujui,</p>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">Kepala UPTD. BBKI Kotabaru,</p>
+                    <p className="font-semibold text-slate-500">{selectedOrderForNota.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label}</p>
+                    <p className="font-bold text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title}</p>
                   </div>
                   <div>
-                    <p className="font-bold underline text-slate-800 dark:text-slate-200 font-sans">Susi Aengraini, S.Pi, M.Pi</p>
-                    <p className="text-[10px] text-slate-500 font-mono">NIP. 19760504 201101 2 003</p>
+                    <p className="font-bold underline text-slate-800 dark:text-slate-200 font-sans">{selectedOrderForNota.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name}</p>
+                    {(selectedOrderForNota.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip) && (
+                      <p className="text-[10px] text-slate-500 font-mono">{selectedOrderForNota.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip}</p>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
+            {/* Inline Edit Signatories Form (Mengetahui & Menyetujui) */}
+            {isStaffOrAdmin && isEditingNotaSignatories && (
+              <form onSubmit={handleSaveNotaSignatories} className="mt-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-xs dark:border-amber-900/50 dark:bg-amber-950/20 print:hidden space-y-4">
+                <div className="flex items-center justify-between border-b border-amber-200/70 pb-2 dark:border-amber-900/50">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                    <Edit2 className="h-3.5 w-3.5 text-amber-600" />
+                    Edit Penandatangan Nota Pesanan (Mengetahui &amp; Menyetujui)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetNotaSignatories}
+                    className="text-[11px] font-semibold text-amber-700 hover:underline dark:text-amber-400"
+                  >
+                    Reset Default
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Kiri: Mengetahui */}
+                  <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Bagian Kiri (Mengetahui)</p>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Keterangan</label>
+                      <input
+                        id="nota-mengetahui-label"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMengetahuiLabel}
+                        onChange={(e) => setNotaMengetahuiLabel(e.target.value)}
+                        placeholder="Mengetahui,"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Jabatan</label>
+                      <input
+                        id="nota-mengetahui-title"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMengetahuiTitle}
+                        onChange={(e) => setNotaMengetahuiTitle(e.target.value)}
+                        placeholder="Kasubbag Tata Usaha UPTD BBKI"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Nama Pejabat</label>
+                      <input
+                        id="nota-mengetahui-name"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMengetahuiName}
+                        onChange={(e) => setNotaMengetahuiName(e.target.value)}
+                        placeholder="Rieke Kesuma Dewi, S.Pi."
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">NIP</label>
+                      <input
+                        id="nota-mengetahui-nip"
+                        type="text"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMengetahuiNip}
+                        onChange={(e) => setNotaMengetahuiNip(e.target.value)}
+                        placeholder="NIP. 198201172009062001"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Kanan: Menyetujui */}
+                  <div className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Bagian Kanan (Menyetujui)</p>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Keterangan</label>
+                      <input
+                        id="nota-menyetujui-label"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMenyetujuiLabel}
+                        onChange={(e) => setNotaMenyetujuiLabel(e.target.value)}
+                        placeholder="Menyetujui,"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Jabatan</label>
+                      <input
+                        id="nota-menyetujui-title"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMenyetujuiTitle}
+                        onChange={(e) => setNotaMenyetujuiTitle(e.target.value)}
+                        placeholder="Kepala UPTD. BBKI Kotabaru,"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">Nama Pejabat</label>
+                      <input
+                        id="nota-menyetujui-name"
+                        type="text"
+                        required
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMenyetujuiName}
+                        onChange={(e) => setNotaMenyetujuiName(e.target.value)}
+                        placeholder="Susi Aengraini, S.Pi, M.Pi"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">NIP</label>
+                      <input
+                        id="nota-menyetujui-nip"
+                        type="text"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono dark:border-slate-700 dark:bg-slate-950"
+                        value={notaMenyetujuiNip}
+                        onChange={(e) => setNotaMenyetujuiNip(e.target.value)}
+                        placeholder="NIP. 19760504 201101 2 003"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingNotaSignatories(false)}
+                    className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-700 shadow-sm"
+                  >
+                    Simpan Penandatangan
+                  </button>
+                </div>
+              </form>
+            )}
+
             {/* Modal Actions */}
-            <div className="mt-6 flex justify-end gap-2 print:hidden">
-              <button
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
-                onClick={() => setShowNotaModal(false)}
-              >
-                Tutup
-              </button>
-              <button
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-md"
-                onClick={handlePrintReceipt}
-              >
-                <Printer className="h-4 w-4" />
-                <span>Cetak Nota</span>
-              </button>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div>
+                {isStaffOrAdmin && (
+                  <button
+                    id="edit-nota-signatories-btn"
+                    type="button"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
+                    onClick={() => {
+                      if (!isEditingNotaSignatories) {
+                        setNotaMengetahuiLabel(selectedOrderForNota.notaMengetahuiLabel || DEFAULT_NOTA_MENGETAHUI.label);
+                        setNotaMengetahuiTitle(selectedOrderForNota.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title);
+                        setNotaMengetahuiName(selectedOrderForNota.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name);
+                        setNotaMengetahuiNip(selectedOrderForNota.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip);
+                        setNotaMenyetujuiLabel(selectedOrderForNota.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label);
+                        setNotaMenyetujuiTitle(selectedOrderForNota.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title);
+                        setNotaMenyetujuiName(selectedOrderForNota.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name);
+                        setNotaMenyetujuiNip(selectedOrderForNota.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip);
+                      }
+                      setIsEditingNotaSignatories(prev => !prev);
+                    }}
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                    <span>{isEditingNotaSignatories ? 'Tutup Edit Penandatangan' : 'Edit Mengetahui & Menyetujui'}</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
+                  onClick={() => setShowNotaModal(false)}
+                >
+                  Tutup
+                </button>
+                <button
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 shadow-md"
+                  onClick={handlePrintReceipt}
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Cetak Nota</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
