@@ -47,10 +47,12 @@
         "notaMengetahuiTitle": { "type": "string" },
         "notaMengetahuiName": { "type": "string" },
         "notaMengetahuiNip": { "type": "string" },
+        "notaMengetahuiSignature": { "type": "string" },
         "notaMenyetujuiLabel": { "type": "string" },
         "notaMenyetujuiTitle": { "type": "string" },
         "notaMenyetujuiName": { "type": "string" },
-        "notaMenyetujuiNip": { "type": "string" }
+        "notaMenyetujuiNip": { "type": "string" },
+        "notaMenyetujuiSignature": { "type": "string" }
       },
       "required": ["customerName", "customerPhone", "quantity", "totalPrice", "status"]
     },

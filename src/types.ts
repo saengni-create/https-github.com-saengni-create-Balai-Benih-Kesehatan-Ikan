@@ -60,10 +60,12 @@ export interface SeedOrder {
   notaMengetahuiTitle?: string;
   notaMengetahuiName?: string;
   notaMengetahuiNip?: string;
+  notaMengetahuiSignature?: string;
   notaMenyetujuiLabel?: string;
   notaMenyetujuiTitle?: string;
   notaMenyetujuiName?: string;
   notaMenyetujuiNip?: string;
+  notaMenyetujuiSignature?: string;
 }
 
 export type ConsultationStatus = 

@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { FishSeed, SeedOrder, OrderStatus, FeedProduct, FeedOrder } from '../types';
+import { SignaturePad } from './SignaturePad';
 import {
   ShoppingBag,
   Plus,
@@ -128,7 +129,8 @@ export const PenyediaanBenihView: React.FC = () => {
     addFeedOrder,
     updateFeedOrder,
     deleteFeedOrder,
-    employees
+    employees,
+    uptdLogoUrl
   } = useApp();
 
   // Active Category Switcher: 'benih' (Benih Ikan), 'payau' (Benih Payau), 'vaname' (Katalog Udang Vaname), 'konsumsi' (Katalog Ikan Konsumsi), or 'pakan' (Pakan Mandiri)
@@ -286,10 +288,6 @@ export const PenyediaanBenihView: React.FC = () => {
   const [orderStatusField, setOrderStatusField] = useState<OrderStatus>('Menunggu Pembayaran');
   const [orderReceiptNumberField, setOrderReceiptNumberField] = useState('');
 
-  // Inline edit No. Faktur state - Surat Pesanan Benih Online
-  const [isEditingSuratReceipt, setIsEditingSuratReceipt] = useState(false);
-  const [suratReceiptInput, setSuratReceiptInput] = useState('');
-
   // Form states - Full Edit Seed Order
   const [fullEditingOrder, setFullEditingOrder] = useState<SeedOrder | null>(null);
   const [showFullEditOrderModal, setShowFullEditOrderModal] = useState(false);
@@ -327,10 +325,12 @@ export const PenyediaanBenihView: React.FC = () => {
   const [notaMengetahuiTitle, setNotaMengetahuiTitle] = useState(DEFAULT_NOTA_MENGETAHUI.title);
   const [notaMengetahuiName, setNotaMengetahuiName] = useState(DEFAULT_NOTA_MENGETAHUI.name);
   const [notaMengetahuiNip, setNotaMengetahuiNip] = useState(DEFAULT_NOTA_MENGETAHUI.nip);
+  const [notaMengetahuiSignature, setNotaMengetahuiSignature] = useState('');
   const [notaMenyetujuiLabel, setNotaMenyetujuiLabel] = useState(DEFAULT_NOTA_MENYETUJUI.label);
   const [notaMenyetujuiTitle, setNotaMenyetujuiTitle] = useState(DEFAULT_NOTA_MENYETUJUI.title);
   const [notaMenyetujuiName, setNotaMenyetujuiName] = useState(DEFAULT_NOTA_MENYETUJUI.name);
   const [notaMenyetujuiNip, setNotaMenyetujuiNip] = useState(DEFAULT_NOTA_MENYETUJUI.nip);
+  const [notaMenyetujuiSignature, setNotaMenyetujuiSignature] = useState('');
 
   // Form states - Edit Order Status - Feed (Pakan)
   const [editingFeedOrder, setEditingFeedOrder] = useState<FeedOrder | null>(null);
@@ -847,23 +847,7 @@ export const PenyediaanBenihView: React.FC = () => {
 
   const handleViewSuratPesanan = (order: SeedOrder) => {
     setSelectedOrderForSurat(order);
-    setSuratReceiptInput(order.receiptNumber);
-    setIsEditingSuratReceipt(false);
     setShowSuratPesananModal(true);
-  };
-
-  const handleSaveSuratReceipt = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedOrderForSurat) return;
-    const trimmed = suratReceiptInput.trim();
-    if (!trimmed) return;
-    const updatedOrder: SeedOrder = {
-      ...selectedOrderForSurat,
-      receiptNumber: trimmed,
-    };
-    updateOrder(updatedOrder);
-    setSelectedOrderForSurat(updatedOrder);
-    setIsEditingSuratReceipt(false);
   };
 
   const handleViewNota = (order: SeedOrder) => {
@@ -872,10 +856,12 @@ export const PenyediaanBenihView: React.FC = () => {
     setNotaMengetahuiTitle(order.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title);
     setNotaMengetahuiName(order.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name);
     setNotaMengetahuiNip(order.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip);
+    setNotaMengetahuiSignature(order.notaMengetahuiSignature || '');
     setNotaMenyetujuiLabel(order.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label);
     setNotaMenyetujuiTitle(order.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title);
     setNotaMenyetujuiName(order.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name);
     setNotaMenyetujuiNip(order.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip);
+    setNotaMenyetujuiSignature(order.notaMenyetujuiSignature || '');
     setIsEditingNotaSignatories(false);
     setShowNotaModal(true);
   };
@@ -889,10 +875,12 @@ export const PenyediaanBenihView: React.FC = () => {
       notaMengetahuiTitle: notaMengetahuiTitle.trim() || DEFAULT_NOTA_MENGETAHUI.title,
       notaMengetahuiName: notaMengetahuiName.trim() || DEFAULT_NOTA_MENGETAHUI.name,
       notaMengetahuiNip: notaMengetahuiNip.trim(),
+      notaMengetahuiSignature: notaMengetahuiSignature || '',
       notaMenyetujuiLabel: notaMenyetujuiLabel.trim() || DEFAULT_NOTA_MENYETUJUI.label,
       notaMenyetujuiTitle: notaMenyetujuiTitle.trim() || DEFAULT_NOTA_MENYETUJUI.title,
       notaMenyetujuiName: notaMenyetujuiName.trim() || DEFAULT_NOTA_MENYETUJUI.name,
       notaMenyetujuiNip: notaMenyetujuiNip.trim(),
+      notaMenyetujuiSignature: notaMenyetujuiSignature || '',
     };
     updateOrder(updatedOrder);
     setSelectedOrderForNota(updatedOrder);
@@ -904,10 +892,12 @@ export const PenyediaanBenihView: React.FC = () => {
     setNotaMengetahuiTitle(DEFAULT_NOTA_MENGETAHUI.title);
     setNotaMengetahuiName(DEFAULT_NOTA_MENGETAHUI.name);
     setNotaMengetahuiNip(DEFAULT_NOTA_MENGETAHUI.nip);
+    setNotaMengetahuiSignature('');
     setNotaMenyetujuiLabel(DEFAULT_NOTA_MENYETUJUI.label);
     setNotaMenyetujuiTitle(DEFAULT_NOTA_MENYETUJUI.title);
     setNotaMenyetujuiName(DEFAULT_NOTA_MENYETUJUI.name);
     setNotaMenyetujuiNip(DEFAULT_NOTA_MENYETUJUI.nip);
+    setNotaMenyetujuiSignature('');
   };
 
   const handlePrintReceipt = () => {
@@ -2886,65 +2876,9 @@ export const PenyediaanBenihView: React.FC = () => {
             {/* Document Frame */}
             <div id="surat-pesanan-paper" className="border border-slate-200 p-6 font-serif text-xs text-slate-800 bg-white print:border-none dark:text-slate-200 dark:bg-slate-950/30">
               
-              {/* Government Header (Kop Surat) */}
-              <div className="text-center space-y-1 relative pb-4 border-b-2 border-double border-slate-800">
-                <h2 className="text-sm font-extrabold uppercase text-slate-900 dark:text-white">PEMERINTAH KABUPATEN KOTABARU</h2>
-                <h2 className="text-sm font-extrabold uppercase text-blue-800 dark:text-blue-400">DINAS PERIKANAN</h2>
-                <h3 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">UPTD. BALAI BENIH KESEHATAN IKAN (BBKI)</h3>
-                <p className="text-[10px] leading-tight text-slate-500 font-sans">
-                  Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru | Telp: 0858-21133676 | Email: balaibenihikan5@gmail.com | IG: uptd_bbki_kotabaru
-                </p>
-              </div>
-
               {/* Document Title */}
-              <div className="text-center my-6 space-y-1.5">
+              <div className="text-center mt-2 mb-6">
                 <h1 className="text-sm font-extrabold underline uppercase tracking-wide text-slate-900 dark:text-white">SURAT PESANAN BENIH ONLINE</h1>
-                {!isEditingSuratReceipt ? (
-                  <div className="flex items-center justify-center gap-2">
-                    <p className="font-mono text-[10px] text-slate-500">Nomor: SPB-Online/{selectedOrderForSurat.receiptNumber}</p>
-                    {isStaffOrAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSuratReceiptInput(selectedOrderForSurat.receiptNumber);
-                          setIsEditingSuratReceipt(true);
-                        }}
-                        className="print:hidden inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-400"
-                        title="Edit No. Faktur"
-                      >
-                        <Edit2 className="h-2.5 w-2.5" />
-                        <span>Edit No. Faktur</span>
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <form onSubmit={handleSaveSuratReceipt} className="print:hidden flex flex-wrap items-center justify-center gap-1.5 font-sans text-[11px]">
-                    <span className="font-mono text-slate-500">Nomor: SPB-Online/</span>
-                    <input
-                      id="inline-surat-receipt-input"
-                      type="text"
-                      required
-                      autoFocus
-                      value={suratReceiptInput}
-                      onChange={(e) => setSuratReceiptInput(e.target.value)}
-                      className="w-48 rounded border border-indigo-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-indigo-700 dark:bg-slate-900 dark:text-slate-100"
-                      placeholder="Masukkan No. Faktur..."
-                    />
-                    <button
-                      type="submit"
-                      className="rounded bg-indigo-600 px-2.5 py-0.5 font-bold text-white hover:bg-indigo-700"
-                    >
-                      Simpan
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingSuratReceipt(false)}
-                      className="rounded border border-slate-200 px-2 py-0.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      Batal
-                    </button>
-                  </form>
-                )}
               </div>
 
               {/* Surat Body */}
@@ -3113,13 +3047,21 @@ export const PenyediaanBenihView: React.FC = () => {
             <div id="nota-pesanan-paper" className="border border-slate-200 p-6 font-serif text-xs text-slate-800 bg-white print:border-none dark:text-slate-200 dark:bg-slate-950/30">
               
               {/* Government Header (Kop Surat) */}
-              <div className="text-center space-y-1 relative pb-4 border-b-2 border-double border-slate-800">
-                <h2 className="text-sm font-extrabold uppercase text-slate-900 dark:text-white">PEMERINTAH KABUPATEN KOTABARU</h2>
-                <h2 className="text-sm font-extrabold uppercase text-blue-800 dark:text-blue-400">DINAS PERIKANAN</h2>
-                <h3 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">UPTD. BALAI BENIH KESEHATAN IKAN (BBKI)</h3>
-                <p className="text-[10px] leading-tight text-slate-500 font-sans">
-                  Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru | Telp: 0858-21133676 | Email: balaibenihikan5@gmail.com | IG: uptd_bbki_kotabaru
-                </p>
+              <div className="relative flex items-center justify-center gap-3 pb-4 border-b-2 border-double border-slate-800">
+                <img
+                  src={uptdLogoUrl || '/src/assets/images/logo_saijaan_1783736241120.jpg'}
+                  alt="Logo Kabupaten Kotabaru"
+                  className="h-14 w-14 object-contain shrink-0 sm:absolute sm:left-2"
+                  referrerPolicy="no-referrer"
+                />
+                <div className="text-center space-y-1 sm:px-16">
+                  <h2 className="text-sm font-extrabold uppercase text-slate-900 dark:text-white">PEMERINTAH KABUPATEN KOTABARU</h2>
+                  <h2 className="text-sm font-extrabold uppercase text-blue-800 dark:text-blue-400">DINAS PERIKANAN</h2>
+                  <h3 className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">UPTD. BALAI BENIH KESEHATAN IKAN (BBKI)</h3>
+                  <p className="text-[10px] leading-tight text-slate-500 font-sans">
+                    Alamat: Jl. Raya Berangas KM 11 Desa Gedambaan Kotabaru | Telp: 0858-21133676 | Email: balaibenihikan5@gmail.com | IG: uptd_bbki_kotabaru
+                  </p>
+                </div>
               </div>
 
               {/* Document Title */}
@@ -3250,11 +3192,20 @@ export const PenyediaanBenihView: React.FC = () => {
               </div>
 
               {/* Dual Signature Section (Kasubbag TU & Kepala UPTD) */}
-              <div className="mt-14 grid grid-cols-2 text-xs font-sans print:mt-14">
-                <div className="space-y-16 text-left">
+              <div className="mt-12 grid grid-cols-2 text-xs font-sans print:mt-12">
+                <div className="text-left">
                   <div>
                     <p className="font-semibold text-slate-500">{selectedOrderForNota.notaMengetahuiLabel || DEFAULT_NOTA_MENGETAHUI.label}</p>
                     <p className="font-bold text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title}</p>
+                  </div>
+                  <div className="h-16 my-1 flex items-center justify-start">
+                    {selectedOrderForNota.notaMengetahuiSignature && (
+                      <img
+                        src={selectedOrderForNota.notaMengetahuiSignature}
+                        alt="Tanda Tangan Mengetahui"
+                        className="max-h-16 max-w-[160px] object-contain dark:invert print:!invert-0"
+                      />
+                    )}
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name}</p>
@@ -3264,7 +3215,7 @@ export const PenyediaanBenihView: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="text-right space-y-16">
+                <div className="text-right">
                   <div>
                     <p className="text-slate-500">Kotabaru, {selectedOrderForNota.orderDate ? (
                       new Date(selectedOrderForNota.orderDate).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -3273,6 +3224,15 @@ export const PenyediaanBenihView: React.FC = () => {
                     )}</p>
                     <p className="font-semibold text-slate-500">{selectedOrderForNota.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label}</p>
                     <p className="font-bold text-slate-800 dark:text-slate-200">{selectedOrderForNota.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title}</p>
+                  </div>
+                  <div className="h-16 my-1 flex items-center justify-end">
+                    {selectedOrderForNota.notaMenyetujuiSignature && (
+                      <img
+                        src={selectedOrderForNota.notaMenyetujuiSignature}
+                        alt="Tanda Tangan Menyetujui"
+                        className="max-h-16 max-w-[160px] object-contain ml-auto dark:invert print:!invert-0"
+                      />
+                    )}
                   </div>
                   <div>
                     <p className="font-bold underline text-slate-800 dark:text-slate-200 font-sans">{selectedOrderForNota.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name}</p>
@@ -3352,6 +3312,12 @@ export const PenyediaanBenihView: React.FC = () => {
                         placeholder="NIP. 198201172009062001"
                       />
                     </div>
+                    <SignaturePad
+                      id="nota-mengetahui-signature-pad"
+                      label="Tanda Tangan (Mengetahui)"
+                      value={notaMengetahuiSignature}
+                      onChange={setNotaMengetahuiSignature}
+                    />
                   </div>
 
                   {/* Kanan: Menyetujui */}
@@ -3404,6 +3370,12 @@ export const PenyediaanBenihView: React.FC = () => {
                         placeholder="NIP. 19760504 201101 2 003"
                       />
                     </div>
+                    <SignaturePad
+                      id="nota-menyetujui-signature-pad"
+                      label="Tanda Tangan (Menyetujui)"
+                      value={notaMenyetujuiSignature}
+                      onChange={setNotaMenyetujuiSignature}
+                    />
                   </div>
                 </div>
 
@@ -3439,16 +3411,18 @@ export const PenyediaanBenihView: React.FC = () => {
                         setNotaMengetahuiTitle(selectedOrderForNota.notaMengetahuiTitle || DEFAULT_NOTA_MENGETAHUI.title);
                         setNotaMengetahuiName(selectedOrderForNota.notaMengetahuiName || DEFAULT_NOTA_MENGETAHUI.name);
                         setNotaMengetahuiNip(selectedOrderForNota.notaMengetahuiNip ?? DEFAULT_NOTA_MENGETAHUI.nip);
+                        setNotaMengetahuiSignature(selectedOrderForNota.notaMengetahuiSignature || '');
                         setNotaMenyetujuiLabel(selectedOrderForNota.notaMenyetujuiLabel || DEFAULT_NOTA_MENYETUJUI.label);
                         setNotaMenyetujuiTitle(selectedOrderForNota.notaMenyetujuiTitle || DEFAULT_NOTA_MENYETUJUI.title);
                         setNotaMenyetujuiName(selectedOrderForNota.notaMenyetujuiName || DEFAULT_NOTA_MENYETUJUI.name);
                         setNotaMenyetujuiNip(selectedOrderForNota.notaMenyetujuiNip ?? DEFAULT_NOTA_MENYETUJUI.nip);
+                        setNotaMenyetujuiSignature(selectedOrderForNota.notaMenyetujuiSignature || '');
                       }
                       setIsEditingNotaSignatories(prev => !prev);
                     }}
                   >
                     <Edit2 className="h-3.5 w-3.5" />
-                    <span>{isEditingNotaSignatories ? 'Tutup Edit Penandatangan' : 'Edit Mengetahui & Menyetujui'}</span>
+                    <span>{isEditingNotaSignatories ? 'Tutup Input TTD & Edit' : 'Input TTD & Edit Penandatangan'}</span>
                   </button>
                 )}
               </div>
