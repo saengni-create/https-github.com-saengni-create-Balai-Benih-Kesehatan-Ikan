@@ -290,6 +290,25 @@ export const PenyediaanBenihView: React.FC = () => {
   const [isEditingSuratReceipt, setIsEditingSuratReceipt] = useState(false);
   const [suratReceiptInput, setSuratReceiptInput] = useState('');
 
+  // Form states - Full Edit Seed Order
+  const [fullEditingOrder, setFullEditingOrder] = useState<SeedOrder | null>(null);
+  const [showFullEditOrderModal, setShowFullEditOrderModal] = useState(false);
+  const [editOrderReceiptNumber, setEditOrderReceiptNumber] = useState('');
+  const [editOrderDate, setEditOrderDate] = useState('');
+  const [editOrderCustomerName, setEditOrderCustomerName] = useState('');
+  const [editOrderRecipientName, setEditOrderRecipientName] = useState('');
+  const [editOrderCustomerPhone, setEditOrderCustomerPhone] = useState('');
+  const [editOrderCustomerAddress, setEditOrderCustomerAddress] = useState('');
+  const [editOrderSeedId, setEditOrderSeedId] = useState('');
+  const [editOrderSize, setEditOrderSize] = useState('');
+  const [editOrderQty, setEditOrderQty] = useState<number>(100);
+  const [editOrderUnitPrice, setEditOrderUnitPrice] = useState<number>(0);
+  const [editOrderPayMethod, setEditOrderPayMethod] = useState('Transfer Bank Mandiri');
+  const [editOrderStatus, setEditOrderStatus] = useState<OrderStatus>('Menunggu Pembayaran');
+  const [editOrderNotes, setEditOrderNotes] = useState('');
+  const [editOrderValidated, setEditOrderValidated] = useState(false);
+  const [editOrderValidatorName, setEditOrderValidatorName] = useState('');
+
   // Form states - Edit Order Status - Feed (Pakan)
   const [editingFeedOrder, setEditingFeedOrder] = useState<FeedOrder | null>(null);
   const [showEditFeedOrderModal, setShowEditFeedOrderModal] = useState(false);
@@ -733,6 +752,68 @@ export const PenyediaanBenihView: React.FC = () => {
       staffValidatorName: isValidatedByStaff ? staffValidatorName : undefined
     });
     setShowEditOrderModal(false);
+  };
+
+  // Handlers - Full Edit Order (Daftar Pesanan Benih Masuk)
+  const handleOpenFullEditOrder = (order: SeedOrder) => {
+    setFullEditingOrder(order);
+    setEditOrderReceiptNumber(order.receiptNumber || '');
+    setEditOrderDate(order.orderDate || (order.createdAt ? order.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10)));
+    setEditOrderCustomerName(order.customerName || '');
+    setEditOrderRecipientName(order.recipientName || order.customerName || '');
+    setEditOrderCustomerPhone(order.customerPhone || '');
+    setEditOrderCustomerAddress(order.customerAddress || '');
+    setEditOrderSeedId(order.seedId);
+    setEditOrderSize(order.orderSize || '');
+    setEditOrderQty(order.quantity || 1);
+    setEditOrderUnitPrice(order.quantity > 0 ? Math.round(order.totalPrice / order.quantity) : 0);
+    setEditOrderPayMethod(order.paymentMethod || 'Transfer Bank Mandiri');
+    setEditOrderStatus(order.status);
+    setEditOrderNotes(order.notes || '');
+    setEditOrderValidated(!!order.isValidatedByStaff);
+    setEditOrderValidatorName(order.staffValidatorName || currentUser.name || 'Ahmad Fauzi, A.Md');
+    setShowFullEditOrderModal(true);
+  };
+
+  const handleSaveFullEditOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullEditingOrder) return;
+    const trimmedReceipt = editOrderReceiptNumber.trim();
+    const trimmedCustomer = editOrderCustomerName.trim();
+    if (!trimmedReceipt || !trimmedCustomer || editOrderQty <= 0) return;
+
+    const targetSeed = seeds.find(s => s.id === editOrderSeedId);
+    if (targetSeed && editOrderStatus !== 'Dibatalkan') {
+      const returnedQty = fullEditingOrder.seedId === targetSeed.id && fullEditingOrder.status !== 'Dibatalkan'
+        ? fullEditingOrder.quantity
+        : 0;
+      const availableStock = targetSeed.stock + returnedQty;
+      if (editOrderQty > availableStock) {
+        alert(`Stok tidak mencukupi! Stok tersedia untuk ${targetSeed.name} hanya ${availableStock.toLocaleString('id-ID')}.`);
+        return;
+      }
+    }
+
+    updateOrder({
+      ...fullEditingOrder,
+      receiptNumber: trimmedReceipt,
+      orderDate: editOrderDate,
+      customerName: trimmedCustomer,
+      recipientName: editOrderRecipientName.trim() || trimmedCustomer,
+      customerPhone: editOrderCustomerPhone.trim(),
+      customerAddress: editOrderCustomerAddress.trim(),
+      seedId: targetSeed ? targetSeed.id : fullEditingOrder.seedId,
+      seedName: targetSeed ? targetSeed.name : fullEditingOrder.seedName,
+      orderSize: editOrderSize.trim(),
+      quantity: Number(editOrderQty),
+      totalPrice: Number(editOrderQty) * Number(editOrderUnitPrice),
+      paymentMethod: editOrderPayMethod,
+      status: editOrderStatus,
+      notes: editOrderNotes.trim(),
+      isValidatedByStaff: editOrderValidated,
+      staffValidatorName: editOrderValidated ? (editOrderValidatorName.trim() || currentUser.name || 'Ahmad Fauzi, A.Md') : undefined,
+    });
+    setShowFullEditOrderModal(false);
   };
 
   // Handlers - Receipt
@@ -1316,6 +1397,18 @@ export const PenyediaanBenihView: React.FC = () => {
                           <CheckSquare className="h-3 w-3" />
                           <span>Nota</span>
                         </button>
+
+                        {isStaffOrAdmin && (
+                          <button
+                            id={`edit-order-full-btn-${order.id}`}
+                            className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-400"
+                            onClick={() => handleOpenFullEditOrder(order)}
+                            title="Edit Data Pesanan Benih"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+                        )}
 
                         {isStaffOrAdmin && (
                           <button
@@ -2274,6 +2367,310 @@ export const PenyediaanBenihView: React.FC = () => {
                   className="rounded-lg bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700 shadow-md"
                 >
                   Update Status
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Full Edit Order (Daftar Pesanan Benih Masuk) */}
+      {showFullEditOrderModal && fullEditingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Edit2 className="h-4 w-4 text-amber-600" />
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Edit Data Pesanan Benih
+                </h3>
+              </div>
+              <button onClick={() => setShowFullEditOrderModal(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveFullEditOrder} className="space-y-4 text-xs">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">No. Faktur (Nomor Surat)</label>
+                  <input
+                    id="full-edit-order-receipt"
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono font-bold text-slate-800 dark:text-slate-100"
+                    value={editOrderReceiptNumber}
+                    onChange={(e) => setEditOrderReceiptNumber(e.target.value)}
+                    placeholder="Contoh: INV-20260625-7821"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Tanggal Pemesanan</label>
+                  <input
+                    id="full-edit-order-date"
+                    type="date"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono"
+                    value={editOrderDate}
+                    onChange={(e) => setEditOrderDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Nama Pelanggan / Pemesan</label>
+                  <input
+                    id="full-edit-order-customer"
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-medium"
+                    value={editOrderCustomerName}
+                    onChange={(e) => setEditOrderCustomerName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Nama Penerima / Pengambil</label>
+                  <input
+                    id="full-edit-order-recipient"
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-medium"
+                    value={editOrderRecipientName}
+                    onChange={(e) => setEditOrderRecipientName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">No. Telepon / WhatsApp</label>
+                  <input
+                    id="full-edit-order-phone"
+                    type="text"
+                    required
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono"
+                    value={editOrderCustomerPhone}
+                    onChange={(e) => setEditOrderCustomerPhone(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Alamat Lengkap</label>
+                  <input
+                    id="full-edit-order-address"
+                    type="text"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                    value={editOrderCustomerAddress}
+                    onChange={(e) => setEditOrderCustomerAddress(e.target.value)}
+                    placeholder="Kecamatan, Kabupaten / Kota..."
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Komoditas Benih</label>
+                  <select
+                    id="full-edit-order-seed"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200"
+                    value={editOrderSeedId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setEditOrderSeedId(nextId);
+                      const nextSeed = seeds.find(s => s.id === nextId);
+                      if (nextSeed) {
+                        const opts = SEED_SIZE_OPTIONS[nextSeed.id];
+                        if (opts && opts.length > 0) {
+                          setEditOrderSize(opts[0].size);
+                          setEditOrderUnitPrice(opts[0].price);
+                        } else {
+                          setEditOrderSize(nextSeed.size || '');
+                          setEditOrderUnitPrice(nextSeed.priceMin || nextSeed.pricePerUnit || 0);
+                        }
+                      }
+                    }}
+                  >
+                    {!seeds.some(s => s.id === editOrderSeedId) && (
+                      <option value={editOrderSeedId}>{fullEditingOrder.seedName}</option>
+                    )}
+                    {seeds.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} (Stok: {s.stock.toLocaleString('id-ID')})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Ukuran / Size</label>
+                  {SEED_SIZE_OPTIONS[editOrderSeedId] ? (
+                    <div className="space-y-1.5">
+                      <select
+                        className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200"
+                        value={SEED_SIZE_OPTIONS[editOrderSeedId].some(opt => opt.size === editOrderSize) ? editOrderSize : 'Kustom'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === 'Kustom') {
+                            setEditOrderSize('');
+                          } else {
+                            setEditOrderSize(val);
+                            const match = SEED_SIZE_OPTIONS[editOrderSeedId].find(opt => opt.size === val);
+                            if (match) setEditOrderUnitPrice(match.price);
+                          }
+                        }}
+                      >
+                        {SEED_SIZE_OPTIONS[editOrderSeedId].map((opt) => (
+                          <option key={opt.size} value={opt.size}>
+                            {opt.size} — Rp {opt.price.toLocaleString('id-ID')}
+                          </option>
+                        ))}
+                        <option value="Kustom">Ukuran Kustom...</option>
+                      </select>
+                      {!SEED_SIZE_OPTIONS[editOrderSeedId].some(opt => opt.size === editOrderSize) && (
+                        <input
+                          type="text"
+                          required
+                          className="w-full rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 font-medium"
+                          value={editOrderSize}
+                          onChange={(e) => setEditOrderSize(e.target.value)}
+                          placeholder="Masukkan ukuran kustom..."
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <input
+                      id="full-edit-order-size"
+                      type="text"
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                      value={editOrderSize}
+                      onChange={(e) => setEditOrderSize(e.target.value)}
+                      placeholder="Contoh: 3-5 cm, PL-10..."
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">
+                    Jumlah / Volume ({(() => {
+                      const s = seeds.find(item => item.id === editOrderSeedId);
+                      return s?.category === 'konsumsi' || s?.category === 'vaname' || (s?.name || fullEditingOrder.seedName).toLowerCase().includes('vaname') ? 'Kg' : 'Ekor';
+                    })()})
+                  </label>
+                  <input
+                    id="full-edit-order-qty"
+                    type="number"
+                    required
+                    min={1}
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono font-bold"
+                    value={editOrderQty || ''}
+                    onChange={(e) => setEditOrderQty(Number(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Harga Satuan (Rp)</label>
+                  <input
+                    id="full-edit-order-price"
+                    type="number"
+                    required
+                    min={0}
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono font-bold text-blue-600 dark:text-blue-400"
+                    value={editOrderUnitPrice}
+                    onChange={(e) => setEditOrderUnitPrice(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Metode Pembayaran</label>
+                  <select
+                    id="full-edit-order-payment"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-medium text-slate-700 dark:text-slate-300"
+                    value={editOrderPayMethod}
+                    onChange={(e) => setEditOrderPayMethod(e.target.value)}
+                  >
+                    <option value="Transfer Bank Mandiri">Transfer Bank Mandiri (Faktur UPTD)</option>
+                    <option value="Transfer Bank BNI">Transfer Bank BNI (Faktur UPTD)</option>
+                    <option value="Bayar Tunai di Balai">Bayar Tunai / Cash di Balai Benih</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Status Pesanan</label>
+                  <select
+                    id="full-edit-order-status"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200"
+                    value={editOrderStatus}
+                    onChange={(e) => setEditOrderStatus(e.target.value as OrderStatus)}
+                  >
+                    <option value="Menunggu Pembayaran">Menunggu Pembayaran (Belum Lunas)</option>
+                    <option value="Diproses">Diproses (Packing Oksigen)</option>
+                    <option value="Siap Diambil">Siap Diambil (Ready di Kolam UPTD)</option>
+                    <option value="Selesai">Selesai (Sudah Diambil &amp; Lunas)</option>
+                    <option value="Dibatalkan">Dibatalkan (Batalkan Pesanan)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Catatan Tambahan</label>
+                <textarea
+                  id="full-edit-order-notes"
+                  rows={2}
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900"
+                  value={editOrderNotes}
+                  onChange={(e) => setEditOrderNotes(e.target.value)}
+                  placeholder="Catatan pesanan..."
+                />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-3 space-y-2">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                    checked={editOrderValidated}
+                    onChange={(e) => setEditOrderValidated(e.target.checked)}
+                  />
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                    Sahkan / Validasi Pesanan Online ini (Staf)
+                  </span>
+                </label>
+                {editOrderValidated && (
+                  <div>
+                    <label className="mb-1 block font-bold text-slate-500">Nama Staf Validator</label>
+                    <input
+                      type="text"
+                      required
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 font-medium"
+                      value={editOrderValidatorName}
+                      onChange={(e) => setEditOrderValidatorName(e.target.value)}
+                      placeholder="Nama staf..."
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-blue-50/50 p-3.5 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900 flex items-center justify-between">
+                <span className="font-bold text-slate-700 dark:text-slate-300">Total Harga Baru:</span>
+                <span className="text-sm font-extrabold text-blue-600 dark:text-blue-400 font-mono">
+                  Rp {(Number(editOrderQty || 0) * Number(editOrderUnitPrice || 0)).toLocaleString('id-ID')}
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="rounded-lg border border-slate-200 px-4 py-2 font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400"
+                  onClick={() => setShowFullEditOrderModal(false)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-amber-600 px-5 py-2 font-bold text-white hover:bg-amber-700 shadow-md"
+                >
+                  Simpan Perubahan
                 </button>
               </div>
             </form>

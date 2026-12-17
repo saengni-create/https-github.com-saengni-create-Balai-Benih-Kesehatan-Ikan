@@ -1831,10 +1831,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrders(prev => prev.map(o => o.id === updatedOrder.id ? updatedOrder : o));
     saveDocument(COLLECTIONS.SEED_ORDERS, updatedOrder);
     
-    // Adjust stock depending on changes in status or quantity
+    // Adjust stock depending on changes in seedId, status, or quantity
     if (originalOrder) {
-      // Stock adjustment logic
-      if (originalOrder.status === 'Dibatalkan' && updatedOrder.status !== 'Dibatalkan') {
+      if (originalOrder.seedId !== updatedOrder.seedId) {
+        setSeeds(prev => prev.map(s => {
+          if (s.id === originalOrder.seedId && originalOrder.status !== 'Dibatalkan') {
+            const restored = { ...s, stock: s.stock + originalOrder.quantity };
+            saveDocument(COLLECTIONS.FISH_SEEDS, restored);
+            return restored;
+          }
+          if (s.id === updatedOrder.seedId && updatedOrder.status !== 'Dibatalkan') {
+            const deducted = { ...s, stock: Math.max(0, s.stock - updatedOrder.quantity) };
+            saveDocument(COLLECTIONS.FISH_SEEDS, deducted);
+            return deducted;
+          }
+          return s;
+        }));
+      } else if (originalOrder.status === 'Dibatalkan' && updatedOrder.status !== 'Dibatalkan') {
         // Was canceled, now active -> reduce stock
         setSeeds(prev => prev.map(s => {
           if (s.id === updatedOrder.seedId) {
