@@ -284,6 +284,11 @@ export const PenyediaanBenihView: React.FC = () => {
   const [editingOrder, setEditingOrder] = useState<SeedOrder | null>(null);
   const [showEditOrderModal, setShowEditOrderModal] = useState(false);
   const [orderStatusField, setOrderStatusField] = useState<OrderStatus>('Menunggu Pembayaran');
+  const [orderReceiptNumberField, setOrderReceiptNumberField] = useState('');
+
+  // Inline edit No. Faktur state - Surat Pesanan Benih Online
+  const [isEditingSuratReceipt, setIsEditingSuratReceipt] = useState(false);
+  const [suratReceiptInput, setSuratReceiptInput] = useState('');
 
   // Form states - Edit Order Status - Feed (Pakan)
   const [editingFeedOrder, setEditingFeedOrder] = useState<FeedOrder | null>(null);
@@ -709,6 +714,7 @@ export const PenyediaanBenihView: React.FC = () => {
   // Handlers - Edit Order Status
   const handleOpenEditOrder = (order: SeedOrder) => {
     setEditingOrder(order);
+    setOrderReceiptNumberField(order.receiptNumber);
     setOrderStatusField(order.status);
     setIsValidatedByStaff(!!order.isValidatedByStaff);
     setStaffValidatorName(order.staffValidatorName || currentUser.name || 'Ahmad Fauzi, A.Md');
@@ -718,8 +724,10 @@ export const PenyediaanBenihView: React.FC = () => {
   const handleSaveOrderStatus = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOrder) return;
+    const trimmedReceipt = orderReceiptNumberField.trim() || editingOrder.receiptNumber;
     updateOrder({
       ...editingOrder,
+      receiptNumber: trimmedReceipt,
       status: orderStatusField,
       isValidatedByStaff: isValidatedByStaff,
       staffValidatorName: isValidatedByStaff ? staffValidatorName : undefined
@@ -735,7 +743,23 @@ export const PenyediaanBenihView: React.FC = () => {
 
   const handleViewSuratPesanan = (order: SeedOrder) => {
     setSelectedOrderForSurat(order);
+    setSuratReceiptInput(order.receiptNumber);
+    setIsEditingSuratReceipt(false);
     setShowSuratPesananModal(true);
+  };
+
+  const handleSaveSuratReceipt = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrderForSurat) return;
+    const trimmed = suratReceiptInput.trim();
+    if (!trimmed) return;
+    const updatedOrder: SeedOrder = {
+      ...selectedOrderForSurat,
+      receiptNumber: trimmed,
+    };
+    updateOrder(updatedOrder);
+    setSelectedOrderForSurat(updatedOrder);
+    setIsEditingSuratReceipt(false);
   };
 
   const handleViewNota = (order: SeedOrder) => {
@@ -2168,7 +2192,7 @@ export const PenyediaanBenihView: React.FC = () => {
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                Ubah Status Pemesanan
+                Ubah Status &amp; No. Faktur Pemesanan
               </h3>
               <button onClick={() => setShowEditOrderModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="h-5 w-5" />
@@ -2177,9 +2201,21 @@ export const PenyediaanBenihView: React.FC = () => {
 
             <form onSubmit={handleSaveOrderStatus} className="space-y-4 text-xs">
               <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
-                <p className="font-semibold text-slate-500">No. Faktur: <strong className="text-slate-800 dark:text-slate-200 font-mono">{editingOrder.receiptNumber}</strong></p>
-                <p className="font-semibold text-slate-500 mt-1">Nama Pembeli: <strong className="text-slate-800 dark:text-slate-200">{editingOrder.customerName}</strong></p>
+                <p className="font-semibold text-slate-500">Nama Pembeli: <strong className="text-slate-800 dark:text-slate-200">{editingOrder.customerName}</strong></p>
                 <p className="font-semibold text-slate-500 mt-1">Total Transaksi: <strong className="text-blue-600 font-mono">Rp {editingOrder.totalPrice.toLocaleString('id-ID')}</strong></p>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">No. Faktur (Nomor Surat Pesanan)</label>
+                <input
+                  id="edit-order-receipt-number"
+                  type="text"
+                  required
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono font-bold text-slate-800 dark:text-slate-100"
+                  value={orderReceiptNumberField}
+                  onChange={(e) => setOrderReceiptNumberField(e.target.value)}
+                  placeholder="Contoh: INV-20260625-7821"
+                />
               </div>
 
               <div>
@@ -2402,9 +2438,54 @@ export const PenyediaanBenihView: React.FC = () => {
               </div>
 
               {/* Document Title */}
-              <div className="text-center my-6 space-y-1">
+              <div className="text-center my-6 space-y-1.5">
                 <h1 className="text-sm font-extrabold underline uppercase tracking-wide text-slate-900 dark:text-white">SURAT PESANAN BENIH ONLINE</h1>
-                <p className="font-mono text-[10px] text-slate-500">Nomor: SPB-Online/{selectedOrderForSurat.receiptNumber}</p>
+                {!isEditingSuratReceipt ? (
+                  <div className="flex items-center justify-center gap-2">
+                    <p className="font-mono text-[10px] text-slate-500">Nomor: SPB-Online/{selectedOrderForSurat.receiptNumber}</p>
+                    {isStaffOrAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSuratReceiptInput(selectedOrderForSurat.receiptNumber);
+                          setIsEditingSuratReceipt(true);
+                        }}
+                        className="print:hidden inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-indigo-600 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-400"
+                        title="Edit No. Faktur"
+                      >
+                        <Edit2 className="h-2.5 w-2.5" />
+                        <span>Edit No. Faktur</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleSaveSuratReceipt} className="print:hidden flex flex-wrap items-center justify-center gap-1.5 font-sans text-[11px]">
+                    <span className="font-mono text-slate-500">Nomor: SPB-Online/</span>
+                    <input
+                      id="inline-surat-receipt-input"
+                      type="text"
+                      required
+                      autoFocus
+                      value={suratReceiptInput}
+                      onChange={(e) => setSuratReceiptInput(e.target.value)}
+                      className="w-48 rounded border border-indigo-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-indigo-700 dark:bg-slate-900 dark:text-slate-100"
+                      placeholder="Masukkan No. Faktur..."
+                    />
+                    <button
+                      type="submit"
+                      className="rounded bg-indigo-600 px-2.5 py-0.5 font-bold text-white hover:bg-indigo-700"
+                    >
+                      Simpan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingSuratReceipt(false)}
+                      className="rounded border border-slate-200 px-2 py-0.5 font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      Batal
+                    </button>
+                  </form>
+                )}
               </div>
 
               {/* Surat Body */}
