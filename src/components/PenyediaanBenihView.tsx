@@ -2717,8 +2717,8 @@ export const PenyediaanBenihView: React.FC = () => {
                     <p className="font-bold text-slate-800 dark:text-slate-200">Kasubbag Tata Usaha UPTD BBKI</p>
                   </div>
                   <div>
-                    <p className="font-bold underline text-slate-800 dark:text-slate-200">H. Marzuki, S.Pi</p>
-                    <p className="text-[10px] text-slate-500 font-mono">NIP. 19780812 200501 1 003</p>
+                    <p className="font-bold underline text-slate-800 dark:text-slate-200">Rieke Kesuma Dewi, S.Pi.</p>
+                    <p className="text-[10px] text-slate-500 font-mono">NIP. 198201172009062001</p>
                   </div>
                 </div>
 
