@@ -465,7 +465,12 @@ export const PenyediaanBenihView: React.FC = () => {
           icon: <Waves className="h-5.5 w-5.5 text-teal-600" />,
           searchPlaceholder: 'Cari benih air payau...',
           addBtnText: 'Tambah Benih Air Payau',
-          unit: 'ekor'
+          unit: 'ekor',
+          ordersTitle: 'Daftar Pesanan Benih Payau Masuk',
+          ordersSubtitle: 'Manajemen pesanan benih air payau (bandeng, kepiting bakau, kakap putih), verifikasi & serah terima',
+          ordersEmptyText: 'Belum ada transaksi pemesanan untuk Katalog Benih Payau.',
+          itemColHeader: 'Komoditas Payau',
+          sizeColHeader: 'Ukuran / Size'
         };
       case 'vaname':
         return {
@@ -474,7 +479,12 @@ export const PenyediaanBenihView: React.FC = () => {
           icon: <Waves className="h-5.5 w-5.5 text-cyan-500" />,
           searchPlaceholder: 'Cari udang vaname...',
           addBtnText: 'Tambah Udang Vaname',
-          unit: 'kg'
+          unit: 'kg',
+          ordersTitle: 'Daftar Pesanan Udang Vaname Masuk',
+          ordersSubtitle: 'Manajemen pesanan udang vaname, verifikasi bukti bayar, dan status pengiriman',
+          ordersEmptyText: 'Belum ada transaksi pemesanan untuk Katalog Udang Vaname.',
+          itemColHeader: 'Jenis Udang Vaname',
+          sizeColHeader: 'Ukuran PL / Size'
         };
       case 'konsumsi':
         return {
@@ -483,7 +493,12 @@ export const PenyediaanBenihView: React.FC = () => {
           icon: <Fish className="h-5.5 w-5.5 text-teal-500" />,
           searchPlaceholder: 'Cari ikan konsumsi...',
           addBtnText: 'Tambah Ikan Konsumsi',
-          unit: 'kg'
+          unit: 'kg',
+          ordersTitle: 'Daftar Pesanan Ikan Konsumsi Masuk',
+          ordersSubtitle: 'Manajemen pesanan ikan konsumsi segar hasil panen kolam UPTD dan status serah terima',
+          ordersEmptyText: 'Belum ada transaksi pemesanan untuk Katalog Ikan Konsumsi.',
+          itemColHeader: 'Jenis Ikan Konsumsi',
+          sizeColHeader: 'Size (Ekor / Kg)'
         };
       default:
         return {
@@ -492,7 +507,12 @@ export const PenyediaanBenihView: React.FC = () => {
           icon: <ShoppingBag className="h-5.5 w-5.5 text-blue-600" />,
           searchPlaceholder: 'Cari benih ikan...',
           addBtnText: 'Tambah Benih Ikan',
-          unit: 'ekor'
+          unit: 'ekor',
+          ordersTitle: 'Daftar Pesanan Benih Ikan Masuk',
+          ordersSubtitle: 'Manajemen pesanan online benih ikan air tawar, verifikasi bukti bayar, dan status serah terima',
+          ordersEmptyText: 'Belum ada transaksi pemesanan untuk Katalog Benih Ikan.',
+          itemColHeader: 'Nama Komoditas',
+          sizeColHeader: 'Ukuran / Size'
         };
     }
   };
@@ -1043,8 +1063,33 @@ export const PenyediaanBenihView: React.FC = () => {
       return sortFeedOrder === 'baru' ? dateB - dateA : dateA - dateB;
     });
 
+  const getSeedOrderCategory = (order: SeedOrder): 'benih' | 'payau' | 'vaname' | 'konsumsi' => {
+    const matchedSeed = seeds.find(s => s.id === order.seedId);
+    if (matchedSeed?.category) {
+      return matchedSeed.category;
+    }
+    const lowerName = order.seedName.toLowerCase();
+    if (lowerName.includes('vaname')) return 'vaname';
+    if (lowerName.includes('konsumsi')) return 'konsumsi';
+    if (lowerName.includes('bandeng') || lowerName.includes('kepiting') || lowerName.includes('kakap') || lowerName.includes('payau')) {
+      return 'payau';
+    }
+    return 'benih';
+  };
+
+  const orderCountsByCategory = {
+    benih: orders.filter(o => getSeedOrderCategory(o) === 'benih').length,
+    payau: orders.filter(o => getSeedOrderCategory(o) === 'payau').length,
+    vaname: orders.filter(o => getSeedOrderCategory(o) === 'vaname').length,
+    konsumsi: orders.filter(o => getSeedOrderCategory(o) === 'konsumsi').length,
+    pakan: feedOrders.length,
+  };
+
   const filteredOrders = orders
     .filter(o => {
+      if (activeCategory !== 'pakan' && getSeedOrderCategory(o) !== activeCategory) {
+        return false;
+      }
       const matchSearch = o.customerName.toLowerCase().includes(searchOrder.toLowerCase()) || o.receiptNumber.toLowerCase().includes(searchOrder.toLowerCase()) || o.seedName.toLowerCase().includes(searchOrder.toLowerCase());
       const matchStatus = filterOrderStatus === 'Semua' || o.status === filterOrderStatus;
       return matchSearch && matchStatus;
@@ -1085,7 +1130,12 @@ export const PenyediaanBenihView: React.FC = () => {
           }`}
         >
           <ShoppingBag className="h-4.5 w-4.5 text-blue-500" />
-          Katalog Benih Ikan
+          <span>Katalog Benih Ikan</span>
+          {currentUser.role !== 'Publik' && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {orderCountsByCategory.benih}
+            </span>
+          )}
         </button>
         <button
           onClick={() => setActiveCategory('payau')}
@@ -1096,7 +1146,12 @@ export const PenyediaanBenihView: React.FC = () => {
           }`}
         >
           <Waves className="h-4.5 w-4.5 text-emerald-500" />
-          Katalog Benih Payau
+          <span>Katalog Benih Payau</span>
+          {currentUser.role !== 'Publik' && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {orderCountsByCategory.payau}
+            </span>
+          )}
         </button>
         <button
           onClick={() => setActiveCategory('vaname')}
@@ -1107,7 +1162,12 @@ export const PenyediaanBenihView: React.FC = () => {
           }`}
         >
           <Waves className="h-4.5 w-4.5 text-cyan-500" />
-          Katalog Udang Vaname
+          <span>Katalog Udang Vaname</span>
+          {currentUser.role !== 'Publik' && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {orderCountsByCategory.vaname}
+            </span>
+          )}
         </button>
         <button
           onClick={() => setActiveCategory('konsumsi')}
@@ -1118,7 +1178,12 @@ export const PenyediaanBenihView: React.FC = () => {
           }`}
         >
           <Fish className="h-4.5 w-4.5 text-teal-500" />
-          Katalog Ikan Konsumsi
+          <span>Katalog Ikan Konsumsi</span>
+          {currentUser.role !== 'Publik' && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {orderCountsByCategory.konsumsi}
+            </span>
+          )}
         </button>
         <button
           onClick={() => setActiveCategory('pakan')}
@@ -1129,7 +1194,12 @@ export const PenyediaanBenihView: React.FC = () => {
           }`}
         >
           <Wheat className="h-4.5 w-4.5 text-amber-500" />
-          Penyediaan Pakan Mandiri
+          <span>Penyediaan Pakan Mandiri</span>
+          {currentUser.role !== 'Publik' && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {orderCountsByCategory.pakan}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1298,9 +1368,12 @@ export const PenyediaanBenihView: React.FC = () => {
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                Daftar Pesanan Benih Masuk
+                <span>{catalogMeta.ordersTitle}</span>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
+                  {filteredOrders.length}
+                </span>
               </h3>
-              <p className="text-xs text-slate-400">Manajemen pesanan online, verifikasi bukti bayar, dan status serah terima</p>
+              <p className="text-xs text-slate-400">{catalogMeta.ordersSubtitle}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1355,8 +1428,8 @@ export const PenyediaanBenihView: React.FC = () => {
                 <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-900/40">
                   <th className="px-4 py-3">No. Faktur</th>
                   <th className="px-4 py-3">Pelanggan</th>
-                  <th className="px-4 py-3">Nama Komoditas</th>
-                  <th className="px-4 py-3">Ukuran / Size</th>
+                  <th className="px-4 py-3">{catalogMeta.itemColHeader}</th>
+                  <th className="px-4 py-3">{catalogMeta.sizeColHeader}</th>
                   <th className="px-4 py-3">Jumlah / Volume</th>
                   <th className="px-4 py-3">Total Harga</th>
                   <th className="px-4 py-3">Tanggal Pesan</th>
@@ -1368,7 +1441,7 @@ export const PenyediaanBenihView: React.FC = () => {
                 {filteredOrders.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-10 text-center text-slate-400">
-                      Tidak ditemukan transaksi pemesanan.
+                      {catalogMeta.ordersEmptyText}
                     </td>
                   </tr>
                 ) : (
@@ -1655,7 +1728,10 @@ export const PenyediaanBenihView: React.FC = () => {
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                Daftar Pesanan Pakan Mandiri Masuk
+                <span>Daftar Pesanan Pakan Mandiri Masuk</span>
+                <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                  {filteredFeedOrders.length}
+                </span>
               </h3>
               <p className="text-xs text-slate-400">Manajemen pesanan pakan mandiri, status transaksi, dan serah terima pakan</p>
             </div>
@@ -2545,11 +2621,21 @@ export const PenyediaanBenihView: React.FC = () => {
                     {!seeds.some(s => s.id === editOrderSeedId) && (
                       <option value={editOrderSeedId}>{fullEditingOrder.seedName}</option>
                     )}
-                    {seeds.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} (Stok: {s.stock.toLocaleString('id-ID')})
-                      </option>
-                    ))}
+                    {seeds.map((s) => {
+                      const catLabel =
+                        s.category === 'payau'
+                          ? 'Benih Payau'
+                          : s.category === 'vaname'
+                          ? 'Udang Vaname'
+                          : s.category === 'konsumsi'
+                          ? 'Ikan Konsumsi'
+                          : 'Benih Ikan';
+                      return (
+                        <option key={s.id} value={s.id}>
+                          [{catLabel}] {s.name} (Stok: {s.stock.toLocaleString('id-ID')})
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div>
