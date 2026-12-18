@@ -218,6 +218,7 @@ export interface FeedOrder {
   customerAddress?: string;
   feedId: string;
   feedName: string;
+  proteinPercentage?: string;
   quantityKg: number;
   totalPrice: number;
   status: OrderStatus;

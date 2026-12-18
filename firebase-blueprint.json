@@ -81,11 +81,16 @@
         "customerPhone": { "type": "string" },
         "feedId": { "type": "string" },
         "feedName": { "type": "string" },
+        "proteinPercentage": { "type": "string" },
         "quantityKg": { "type": "number" },
         "totalPrice": { "type": "number" },
         "status": { "type": "string" },
         "createdAt": { "type": "string" },
-        "receiptNumber": { "type": "string" }
+        "paymentMethod": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "customerAddress": { "type": "string" }
       },
       "required": ["customerName", "feedName", "quantityKg", "totalPrice", "status"]
     },

@@ -278,6 +278,7 @@ export const PenyediaanBenihView: React.FC = () => {
   const [feedCustPhone, setFeedCustPhone] = useState('');
   const [feedCustAddress, setFeedCustAddress] = useState('');
   const [feedOrderQty, setFeedOrderQty] = useState(50);
+  const [feedProteinPercentage, setFeedProteinPercentage] = useState('');
   const [feedPayMethod, setFeedPayMethod] = useState('Transfer Bank Mandiri');
   const [feedOrderNotes, setFeedOrderNotes] = useState('');
   const [feedRecipientName, setFeedRecipientName] = useState('');
@@ -980,6 +981,7 @@ export const PenyediaanBenihView: React.FC = () => {
     setFeedCustPhone(currentUser.role === 'Publik' ? currentUser.phone || '' : '');
     setFeedCustAddress('');
     setFeedOrderQty(50);
+    setFeedProteinPercentage(feed.proteinContent || '');
     setFeedPayMethod('Transfer Bank Mandiri');
     setFeedOrderNotes('');
     setFeedRecipientName(currentUser.role === 'Publik' ? currentUser.name : '');
@@ -995,12 +997,16 @@ export const PenyediaanBenihView: React.FC = () => {
       return;
     }
 
+    const rawProtein = (feedProteinPercentage.trim() || selectedFeedForOrder.proteinContent || '').trim();
+    const formattedProtein = rawProtein && !rawProtein.includes('%') ? `${rawProtein}%` : rawProtein;
+
     addFeedOrder({
       customerName: feedCustName,
       customerPhone: feedCustPhone,
       customerAddress: feedCustAddress,
       feedId: selectedFeedForOrder.id,
       feedName: selectedFeedForOrder.name,
+      proteinPercentage: formattedProtein,
       quantityKg: Number(feedOrderQty),
       totalPrice: selectedFeedForOrder.pricePerKg * Number(feedOrderQty),
       status: currentUser.role === 'Publik' ? 'Menunggu Pembayaran' : 'Siap Diambil',
@@ -1810,7 +1816,14 @@ export const PenyediaanBenihView: React.FC = () => {
                         <div className="font-bold text-slate-800 dark:text-slate-200">{order.customerName}</div>
                         <div className="text-[10px] text-slate-400 font-mono">{order.customerPhone}</div>
                       </td>
-                      <td className="py-3 font-semibold text-slate-800 dark:text-slate-300">{order.feedName}</td>
+                      <td className="py-3 font-semibold text-slate-800 dark:text-slate-300">
+                        <div>{order.feedName}</div>
+                        {order.proteinPercentage && (
+                          <div className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                            Protein: {order.proteinPercentage}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 text-right font-mono font-bold">{order.quantityKg} kg</td>
                       <td className="py-3 text-right font-mono font-extrabold text-blue-600 dark:text-blue-400">
                         Rp {order.totalPrice.toLocaleString('id-ID')}
@@ -3708,7 +3721,7 @@ export const PenyediaanBenihView: React.FC = () => {
       {/* MODAL: Pesan Pakan Online Form */}
       {showFeedOrderModal && selectedFeedForOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Wheat className="h-5 w-5 text-amber-500 animate-bounce" />
@@ -3726,6 +3739,12 @@ export const PenyediaanBenihView: React.FC = () => {
                 <span className="font-semibold text-slate-600 dark:text-slate-400">Pakan Terpilih:</span>
                 <span className="font-extrabold text-slate-800 dark:text-slate-200">{selectedFeedForOrder.name}</span>
               </div>
+              {selectedFeedForOrder.proteinContent && (
+                <div className="flex justify-between mt-1">
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">Protein Katalog:</span>
+                  <span className="font-bold text-amber-600 dark:text-amber-400 font-mono">{selectedFeedForOrder.proteinContent}</span>
+                </div>
+              )}
               <div className="flex justify-between mt-1">
                 <span className="font-semibold text-slate-600 dark:text-slate-400">Harga per Kg:</span>
                 <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">Rp {selectedFeedForOrder.pricePerKg.toLocaleString('id-ID')} / kg</span>
@@ -3736,7 +3755,7 @@ export const PenyediaanBenihView: React.FC = () => {
               </div>
             </div>
 
-            <form onSubmit={handleCreateFeedOrder} className="space-y-4 text-xs">
+            <form onSubmit={handleCreateFeedOrder} className="space-y-3.5 text-xs">
               <div className="grid gap-4 grid-cols-2">
                 <div>
                   <label className="mb-1 block font-bold text-slate-600 dark:text-slate-400">Nama Lengkap Pelanggan</label>
@@ -3789,6 +3808,21 @@ export const PenyediaanBenihView: React.FC = () => {
                     onChange={(e) => setFeedOrderQty(Number(e.target.value))}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="feed-protein-percentage-input" className="mb-1 block font-bold text-slate-600 dark:text-slate-400">
+                  Persen Protein Pakan yang Dipesan (%)
+                </label>
+                <input
+                  id="feed-protein-percentage-input"
+                  type="text"
+                  required
+                  className="w-full rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900 font-mono font-bold"
+                  value={feedProteinPercentage}
+                  onChange={(e) => setFeedProteinPercentage(e.target.value)}
+                  placeholder="Contoh: 28% atau 30-32%"
+                />
               </div>
 
               <div>
@@ -3871,6 +3905,9 @@ export const PenyediaanBenihView: React.FC = () => {
               <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
                 <p className="font-semibold text-slate-500">No. Faktur: <strong className="text-slate-800 dark:text-slate-200 font-mono">{editingFeedOrder.receiptNumber}</strong></p>
                 <p className="font-semibold text-slate-500 mt-1">Nama Pembeli: <strong className="text-slate-800 dark:text-slate-200">{editingFeedOrder.customerName}</strong></p>
+                {editingFeedOrder.proteinPercentage && (
+                  <p className="font-semibold text-slate-500 mt-1">Protein Pakan: <strong className="text-amber-600 dark:text-amber-400 font-mono">{editingFeedOrder.proteinPercentage}</strong></p>
+                )}
                 <p className="font-semibold text-slate-500 mt-1">Total Transaksi: <strong className="text-blue-600 font-mono">Rp {editingFeedOrder.totalPrice.toLocaleString('id-ID')}</strong></p>
               </div>
 
@@ -3965,6 +4002,9 @@ export const PenyediaanBenihView: React.FC = () => {
                 <div className="flex justify-between text-[11px]">
                   <div>
                     <span className="font-bold">{selectedFeedOrderForReceipt.feedName}</span>
+                    {selectedFeedOrderForReceipt.proteinPercentage && (
+                      <div className="text-[10px] text-slate-500">Protein: {selectedFeedOrderForReceipt.proteinPercentage}</div>
+                    )}
                     <div className="text-[10px] text-slate-400">{selectedFeedOrderForReceipt.quantityKg} kg x Rp {(selectedFeedOrderForReceipt.totalPrice / selectedFeedOrderForReceipt.quantityKg).toLocaleString('id-ID')}</div>
                   </div>
                   <span className="font-bold">Rp {selectedFeedOrderForReceipt.totalPrice.toLocaleString('id-ID')}</span>
